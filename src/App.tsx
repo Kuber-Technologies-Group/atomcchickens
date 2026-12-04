@@ -16,6 +16,7 @@ import Breeds from "./pages/Breeds";
 import Gallery from "./pages/Gallery";
 import BreedDetail from "./pages/BreedDetail";
 import NotFound from "./pages/NotFound";
+import AdminLogin from "./pages/AdminLogin";
 import NoticePopup from "./components/NoticePopup";
 
 const queryClient = new QueryClient();
@@ -40,6 +41,7 @@ const App = () => (
             <Route path="/breeds" element={<Breeds />} />
             <Route path="/gallery" element={<Gallery />} />
             <Route path="/breeds/:slug" element={<BreedDetail />} />
+            <Route path="/admin/login" element={<AdminLogin />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

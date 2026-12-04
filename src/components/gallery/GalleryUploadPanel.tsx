@@ -3,13 +3,12 @@ import { createPortal } from "react-dom";
 import { Upload, X, ImagePlus, Loader2, CheckCircle, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
-import { GALLERY_CATEGORIES } from "@/types/gallery";
+import { uploadWithProgress } from "@/lib/api";
+import { PHOTO_CATEGORIES } from "@/types/gallery";
 
-const IK_PUBLIC_KEY = import.meta.env.VITE_IMAGEKIT_PUBLIC_KEY;
-const IK_UPLOAD_URL = "https://upload.imagekit.io/api/v1/files/upload";
+const MAX_BYTES = 15 * 1024 * 1024;
+const ACCEPTED = ["image/jpeg", "image/png", "image/webp"];
 
 interface GalleryUploadPanelProps {
   onUploaded: () => void;
@@ -26,65 +25,23 @@ interface FilePreview {
   errorMsg?: string;
 }
 
-const uploadToImageKit = async (
-  file: File,
-  fileName: string,
-  onProgress: (pct: number) => void
-): Promise<{ publicUrl: string; storagePath: string; width: number; height: number }> => {
-  return new Promise((resolve, reject) => {
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("publicKey", IK_PUBLIC_KEY);
-    formData.append("fileName", fileName);
-    formData.append("folder", "/atomcchickens/gallery");
-    formData.append("useUniqueFileName", "true");
-    // Required by ImageKit even for unsigned uploads — send as empty strings
-    formData.append("signature", "");
-    formData.append("expire", "0");
-    formData.append("token", "");
-
-    const xhr = new XMLHttpRequest();
-    xhr.open("POST", IK_UPLOAD_URL);
-
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
-    };
-
-    xhr.onload = () => {
-      if (xhr.status === 200) {
-        const data = JSON.parse(xhr.responseText);
-        resolve({
-          publicUrl: data.url,
-          storagePath: data.fileId,
-          width: data.width || 0,
-          height: data.height || 0,
-        });
-      } else {
-        try {
-          const err = JSON.parse(xhr.responseText);
-          // Surface the exact ImageKit error message so we can debug
-          reject(new Error(err?.message || `ImageKit error: ${xhr.status}`));
-        } catch {
-          reject(new Error(`Upload failed: status ${xhr.status}`));
-        }
-      }
-    };
-
-    xhr.onerror = () => reject(new Error("Network error — check your connection"));
-    xhr.send(formData);
-  });
-};
-
 const GalleryUploadPanel = ({ onUploaded }: GalleryUploadPanelProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const [files, setFiles] = useState<FilePreview[]>([]);
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { currentUser } = useAuth();
   const { toast } = useToast();
 
   const addFiles = (selected: File[]) => {
-    const imageFiles = selected.filter(f => f.type.startsWith("image/"));
+    const rejected = selected.filter(f => !ACCEPTED.includes(f.type) || f.size > MAX_BYTES);
+    if (rejected.length) {
+      toast({
+        title: `${rejected.length} file${rejected.length > 1 ? "s" : ""} skipped`,
+        description: "Use JPEG, PNG or WEBP images under 15 MB. (iPhone HEIC photos: export as JPEG first.)",
+        variant: "destructive",
+      });
+    }
+    const imageFiles = selected.filter(f => !rejected.includes(f));
     setFiles(prev => [
       ...prev,
       ...imageFiles.map(f => ({
@@ -123,7 +80,7 @@ const GalleryUploadPanel = ({ onUploaded }: GalleryUploadPanelProps) => {
   };
 
   const handleUpload = async () => {
-    if (!currentUser || files.length === 0) return;
+    if (files.length === 0) return;
     setUploading(true);
     let successCount = 0;
 
@@ -137,39 +94,24 @@ const GalleryUploadPanel = ({ onUploaded }: GalleryUploadPanelProps) => {
       ));
 
       try {
-        const safeName = fp.file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
+        const form = new FormData();
+        form.append("category", fp.category);
+        if (fp.title) form.append("title", fp.title);
+        if (fp.caption) form.append("caption", fp.caption);
+        form.append("file", fp.file);
 
-        const { publicUrl, storagePath, width, height } = await uploadToImageKit(
-          fp.file,
-          safeName,
-          (pct) => setFiles(prev => prev.map((f, idx) =>
-            idx === i ? { ...f, progress: pct } : f
-          ))
+        await uploadWithProgress("/api/gallery", form, (pct) =>
+          setFiles(prev => prev.map((f, idx) => (idx === i ? { ...f, progress: pct } : f)))
         );
-
-        const { error: dbError } = await supabase.from("gallery_photos").insert({
-          title: fp.title || null,
-          caption: fp.caption || null,
-          category: fp.category,
-          storage_path: storagePath,
-          public_url: publicUrl,
-          width,
-          height,
-          uploaded_by: currentUser.id,
-          sort_order: 0,
-        });
-
-        if (dbError) throw dbError;
 
         setFiles(prev => prev.map((f, idx) =>
           idx === i ? { ...f, status: "done", progress: 100 } : f
         ));
         successCount++;
 
-      } catch (err: any) {
-        console.error("Upload error:", err);
+      } catch (err) {
         setFiles(prev => prev.map((f, idx) =>
-          idx === i ? { ...f, status: "error", errorMsg: err?.message || "Upload failed" } : f
+          idx === i ? { ...f, status: "error", errorMsg: (err as Error)?.message || "Upload failed" } : f
         ));
       }
     }
@@ -208,11 +150,12 @@ const GalleryUploadPanel = ({ onUploaded }: GalleryUploadPanelProps) => {
         <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-gray-100 flex-shrink-0">
           <div>
             <h2 className="font-playfair text-2xl font-bold text-charcoal">Upload Photos</h2>
-            <p className="text-xs text-gray-400 font-inter mt-0.5">Powered by ImageKit · 20GB free</p>
+            <p className="text-xs text-gray-400 font-inter mt-0.5">Photos are resized automatically and location data is removed.</p>
           </div>
           <button
             onClick={handleClose}
             disabled={uploading}
+            aria-label="Close"
             className="p-1.5 rounded-full text-gray-400 hover:text-charcoal hover:bg-gray-100 transition-colors disabled:opacity-40"
           >
             <X className="w-5 h-5" />
@@ -233,11 +176,11 @@ const GalleryUploadPanel = ({ onUploaded }: GalleryUploadPanelProps) => {
               <p className="text-gray-500 font-inter">
                 <span className="text-warmBrown font-medium">Click to select</span> or drag & drop
               </p>
-              <p className="text-gray-400 text-sm mt-1">JPG, PNG, WEBP · multiple files OK</p>
+              <p className="text-gray-400 text-sm mt-1">JPG, PNG, WEBP · up to 15 MB each · multiple files OK</p>
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 multiple
                 className="hidden"
                 onChange={handleFileSelect}
@@ -308,7 +251,7 @@ const GalleryUploadPanel = ({ onUploaded }: GalleryUploadPanelProps) => {
                       disabled={fp.status === "uploading" || fp.status === "done"}
                       className="w-full h-8 text-sm border border-gray-200 rounded-md px-2 bg-white font-inter disabled:opacity-60"
                     >
-                      {GALLERY_CATEGORIES.filter(c => c !== "All").map(cat => (
+                      {PHOTO_CATEGORIES.map(cat => (
                         <option key={cat} value={cat}>{cat}</option>
                       ))}
                     </select>

@@ -246,6 +246,10 @@ describe("gallery", () => {
 
     const birds = (await app.inject({ method: "GET", url: "/api/gallery?category=Birds" })).json();
     assert.equal(birds.total, 1);
+
+    const single = await app.inject({ method: "GET", url: `/api/gallery/${ids[0]}` });
+    assert.equal(single.json().photo.title, "ZITF 2025");
+    assert.equal((await app.inject({ method: "GET", url: "/api/gallery/nope" })).statusCode, 404);
   });
 
   test("edits and reorders", async () => {

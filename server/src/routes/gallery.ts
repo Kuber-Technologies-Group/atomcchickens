@@ -95,6 +95,12 @@ export const galleryRoutes =
       return { photos: photos.map(toPhoto), total, counts };
     });
 
+    app.get<{ Params: { id: string } }>("/:id", async (request, reply) => {
+      const row = db.prepare("SELECT * FROM gallery_photos WHERE id = ?").get(request.params.id) as PhotoRow | undefined;
+      if (!row) return reply.code(404).send({ error: "Photo not found." });
+      return { photo: toPhoto(row) };
+    });
+
     app.post("/", { preHandler: requireAdmin }, async (request, reply) => {
       const { file, fields } = await readSingleFile(request);
       const meta = PhotoFields.parse({ ...fields, is_featured: fields.is_featured === "true" });

@@ -2,7 +2,7 @@ import React from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { BookOpen, Clock } from "lucide-react";
-import { formatDate } from "@/utils/blogUtils";
+import { displayDate } from "@/utils/blogUtils";
 import type { BlogPost } from "@/types/blog";
 
 const FALLBACK_IMAGE = "https://cdn.pixabay.com/photo/2022/04/03/19/22/bird-7109752_1280.jpg";
@@ -31,7 +31,8 @@ const BlogFeatured = ({ post, onReadMore }: BlogFeaturedProps) => (
             <span>By {post.author_name}</span>
             <span className="flex items-center gap-1">
               <Clock className="w-4 h-4" />
-              {formatDate(post.created_at)}
+              {displayDate(post)}
+                  {post.status === "draft" && <span className="ml-2 rounded-full bg-mutedGold/20 px-2 py-0.5 text-xs font-semibold text-warmBrown">Draft</span>}
             </span>
           </div>
           <Button onClick={() => onReadMore(post)} className="bg-warmBrown hover:bg-warmBrown/90 text-white w-fit">

@@ -26,3 +26,6 @@ dist-ssr
 # Local server data (SQLite + uploads)
 data
 server/data
+
+# Local environment
+.env

@@ -1,41 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { BREEDS } from "@/data/breeds";
 import type { ChickenBreed } from "@/types/breed";
 
-export const useBreeds = () => {
-  return useQuery({
+// Breeds are static data bundled with the site (src/data/breeds.ts).
+// The hooks keep the react-query shape so pages don't need to change.
+
+export const useBreeds = () =>
+  useQuery({
     queryKey: ["breeds"],
-    queryFn: async (): Promise<ChickenBreed[]> => {
-      const { data, error } = await supabase
-        .from("chicken_breeds")
-        .select("*")
-        .order("name");
-
-      if (error) {
-        throw error;
-      }
-
-      return data as ChickenBreed[];
-    },
+    queryFn: async (): Promise<ChickenBreed[]> => [...BREEDS].sort((a, b) => a.name.localeCompare(b.name)),
+    staleTime: Infinity,
   });
-};
 
-export const useBreed = (slug: string) => {
-  return useQuery({
+export const useBreed = (slug: string) =>
+  useQuery({
     queryKey: ["breed", slug],
-    queryFn: async (): Promise<ChickenBreed | null> => {
-      const { data, error } = await supabase
-        .from("chicken_breeds")
-        .select("*")
-        .eq("slug", slug)
-        .maybeSingle();
-
-      if (error) {
-        throw error;
-      }
-
-      return data as ChickenBreed | null;
-    },
+    queryFn: async (): Promise<ChickenBreed | null> => BREEDS.find((b) => b.slug === slug) ?? null,
     enabled: !!slug,
+    staleTime: Infinity,
   });
-};
