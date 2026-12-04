@@ -3,7 +3,7 @@ services:
     build: .
     image: atomcchickens:latest
     ports:
-      - "3000:3000"
+      - "${HOST_PORT:-3000}:3000"   # set HOST_PORT to publish on a different port
     environment:
       # Set to "true" when running behind a reverse proxy (Caddy, Nginx, Fly, Render…).
       TRUST_PROXY: "${TRUST_PROXY:-false}"

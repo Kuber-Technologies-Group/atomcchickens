@@ -1,6 +1,6 @@
 # Deployment & Operations
 
-The site is one Docker image. It needs:
+The site is one Docker image. Set `HOST_PORT` if port 3000 is taken on the host. It needs:
 - port 3000 exposed (put HTTPS in front of it), and
 - a persistent volume mounted at `/data`.
 
