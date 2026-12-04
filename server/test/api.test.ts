@@ -93,6 +93,28 @@ describe("auth", () => {
     });
     assert.equal(res.statusCode, 403);
   });
+
+  test("allows same-origin writes", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      headers: { origin: "http://atomc.test", host: "atomc.test" },
+      payload: { email: EMAIL, password: "wrong" },
+    });
+    assert.equal(res.statusCode, 401, "should reach the handler, not the CSRF guard");
+  });
+
+  test("behind a trusted proxy, X-Forwarded-Host is used for the origin check", async () => {
+    const proxied = await buildApp({ db: openDb(":memory:"), uploadsDir, trustProxy: true });
+    const res = await proxied.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      headers: { origin: "https://www.atomc.test", host: "app:3000", "x-forwarded-host": "www.atomc.test" },
+      payload: { email: EMAIL, password: "wrong" },
+    });
+    await proxied.close();
+    assert.equal(res.statusCode, 401);
+  });
 });
 
 describe("blog", () => {

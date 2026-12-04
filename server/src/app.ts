@@ -4,7 +4,7 @@ import helmet from "@fastify/helmet";
 import multipart from "@fastify/multipart";
 import rateLimit from "@fastify/rate-limit";
 import fastifyStatic from "@fastify/static";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { ZodError } from "zod";
 import { getAdminForToken, SESSION_COOKIE } from "./auth.ts";
@@ -29,6 +29,14 @@ export interface RouteContext {
   uploadsDir: string;
   secureCookies: boolean;
 }
+
+const safeHost = (url: string) => {
+  try {
+    return new URL(url).host;
+  } catch {
+    return null;
+  }
+};
 
 export async function buildApp(opts: AppOptions) {
   const app = Fastify({
@@ -56,7 +64,8 @@ export async function buildApp(opts: AppOptions) {
   app.addHook("onRequest", async (request, reply) => {
     if (["GET", "HEAD", "OPTIONS"].includes(request.method)) return;
     const origin = request.headers.origin;
-    if (origin && new URL(origin).host !== request.headers.host) {
+    // request.host honours X-Forwarded-Host when trustProxy is on (reverse proxies that rewrite Host).
+    if (origin && safeHost(origin) !== request.host) {
       return reply.code(403).send({ error: "Cross-site request blocked." });
     }
   });
@@ -88,6 +97,7 @@ export async function buildApp(opts: AppOptions) {
   await app.register(uploadRoutes(ctx), { prefix: "/api/uploads" });
 
   // Processed images: content-addressed by random key, so cache forever.
+  mkdirSync(opts.uploadsDir, { recursive: true });
   await app.register(fastifyStatic, {
     root: opts.uploadsDir,
     prefix: "/uploads/",
