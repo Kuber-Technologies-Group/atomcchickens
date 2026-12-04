@@ -1,0 +1,85 @@
+# Architecture
+
+> Branch `feature/node-server`. The previous Supabase setup is described in git history (`main`).
+
+## Overview
+
+```
+┌──────────── Docker container (node:24-slim) ────────────┐
+│  Fastify server :3000  (server/src/index.ts)            │
+│   ├─ /api/*        JSON API: auth, blog, gallery        │
+│   ├─ /uploads/*    processed images (cached 1 year)     │
+│   └─ /*            built React site + SPA fallback      │
+│                                                         │
+│  /data  (Docker volume "atomc-data")                    │
+│   ├─ app.db        SQLite database                      │
+│   └─ uploads/      gallery + blog images                │
+└─────────────────────────────────────────────────────────┘
+```
+
+| Layer | Choice |
+|---|---|
+| Frontend | React 18, TypeScript, Vite, Tailwind, shadcn/ui, TanStack Query, react-router v6 |
+| Server | Node 24 running TypeScript directly (type stripping, no build step), Fastify 5 |
+| Database | SQLite through Node's built-in `node:sqlite`; migrations in `server/migrations/` run at startup |
+| Images | `sharp`: auto-rotate, strip EXIF/GPS, WebP at 400/800/1600 px + full-size JPEG (max 2560 px) |
+| Auth | Admin-only. Passwords hashed with scrypt. Random session token in an httpOnly, SameSite=Strict cookie; only its SHA-256 hash is stored |
+| SEO | `react-helmet-async` via `src/components/SEO.tsx`; Google Analytics in `index.html` |
+
+## Routes (frontend, `src/App.tsx`)
+
+| Path | Page | Data |
+|---|---|---|
+| `/` | `Index.tsx` | static + breeds |
+| `/about`, `/services`, `/contact` | static pages | Contact opens WhatsApp with a prefilled message |
+| `/breeds`, `/breeds/:slug` | `Breeds.tsx`, `BreedDetail.tsx` | static `src/data/breeds.ts` |
+| `/gallery` | `Gallery.tsx` | `/api/gallery`; supports `?cat=Awards&photo=<id>` |
+| `/blog`, `/blog/:slug` | `Blog.tsx`, `BlogPost.tsx` | `/api/blog` |
+| `/admin/login` | `AdminLogin.tsx` | `/api/auth/login` |
+
+## API (server)
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| GET | `/api/health` | — | Used by the Docker health check |
+| POST | `/api/auth/login` | — | `{email,password}`; 5 attempts/min per IP |
+| POST | `/api/auth/logout` | admin | |
+| GET | `/api/auth/me` | — | `{admin}` or `{admin:null}` |
+| GET | `/api/blog?limit&offset` | — | Published posts; admins also get drafts |
+| GET | `/api/blog/:slug` | — | Also accepts legacy `title-<uuid>` slugs |
+| POST / PATCH / DELETE | `/api/blog[/:id]` | admin | Slug is set on create and never changes |
+| POST | `/api/uploads/image` | admin | Blog cover image, returns `urls` |
+| GET | `/api/gallery?category&limit&offset` | — | `{photos,total,counts}` |
+| GET | `/api/gallery/:id` | — | Single photo (for shared links) |
+| POST | `/api/gallery` | admin | Multipart: `file`, `category`, `title?`, `caption?` |
+| PATCH | `/api/gallery/:id` | admin | title, caption, alt_text, category, is_featured |
+| POST | `/api/gallery/:id/move` | admin | `{direction: earlier\|later\|first}` |
+| DELETE | `/api/gallery/:id` | admin | Deletes the row and the image files |
+
+Writes from another origin are rejected (403). Errors are always `{ "error": "message" }`.
+
+## Data model (`server/migrations/001_init.sql`)
+
+- `admins`: email (case-insensitive unique), name, password_hash
+- `sessions`: id_hash, admin_id, expires_at (14 days)
+- `blog_posts`: slug (unique), title, content (plain text), excerpt, image_url, is_featured (only one at a time), status `draft|published`, author_name, published_at
+- `gallery_photos`: title, caption, alt_text, category (`Birds|Awards|Farm|Chicks|Eggs|Events`), file_key, width, height, sort_order, is_featured
+
+## Configuration
+
+See `.env.example`. All settings are optional: `PORT`, `DATA_DIR`, `STATIC_DIR` (set in the image), `TRUST_PROXY`, `COOKIE_SECURE`, `MAX_UPLOAD_MB`. The server holds no secrets.
+
+## Repository layout
+
+```
+src/            React site
+server/
+  src/          app.ts (plugins + routes), auth.ts, images.ts, db.ts, routes/, scripts/
+  migrations/   numbered SQL files
+  seed/         legacy-blog-posts.json (export of the 3 posts from the old database)
+  test/         API tests (node --test)
+Dockerfile, docker-compose.yml
+docs/
+```
+
+See [DEPLOYMENT.md](./DEPLOYMENT.md) for running and backing up in production.
