@@ -1,0 +1,156 @@
+name: CI/CD
+
+# Every push and pull request: test + build + smoke-test the Docker image.
+# main, version tags (v1.2.3) and manual runs: also publish the image to GHCR,
+# then (optionally) tell Kuber to redeploy.
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE_NAME: ghcr.io/${{ github.repository }}
+  # Publish from main, version tags and manual runs; never from pull requests.
+  PUBLISH: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') }}
+
+jobs:
+  test:
+    name: Test & build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+
+      - name: Install
+        run: |
+          npm ci --no-audit --no-fund
+          npm --prefix server ci --no-audit --no-fund
+
+      - name: Server type-check
+        run: npm --prefix server run typecheck
+
+      - name: Server tests
+        run: npm --prefix server test
+
+      # tsconfig.app.json sets ignoreDeprecations "6.0" for newer editors; the repo's TypeScript 5 needs "5.0".
+      - name: Site type-check
+        run: npx tsc -p tsconfig.app.json --noEmit --ignoreDeprecations 5.0
+
+      - name: Site build
+        run: npm run build
+
+      # Lint is informational until the pre-existing errors in src/components/ui and tailwind.config.ts are fixed.
+      - name: Lint (non-blocking)
+        run: npm run lint
+        continue-on-error: true
+
+  image:
+    name: Docker image
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Image tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,prefix=sha-
+
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: atomcchickens:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test
+        run: bash scripts/smoke-test.sh atomcchickens:ci
+
+      - name: Log in to GHCR
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Reuses the layers built above via the cache, so this only uploads.
+      - name: Publish
+        id: push
+        if: env.PUBLISH == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+
+      - name: Summary
+        if: env.PUBLISH == 'true'
+        run: |
+          {
+            echo "### Published image"
+            echo
+            echo "Digest: \`${{ steps.push.outputs.digest }}\`"
+            echo
+            echo '```'
+            echo "${{ steps.meta.outputs.tags }}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Deploy to Kuber
+    needs: image
+    # Only for main and version tags, and only once a redeploy webhook is configured.
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    env:
+      KUBER_DEPLOY_WEBHOOK: ${{ secrets.KUBER_DEPLOY_WEBHOOK }}
+    steps:
+      - name: Skip (no webhook configured)
+        if: env.KUBER_DEPLOY_WEBHOOK == ''
+        run: echo "::notice::KUBER_DEPLOY_WEBHOOK is not set, so redeploy on Kuber manually. The image is published to GHCR."
+
+      - name: Trigger redeploy
+        if: env.KUBER_DEPLOY_WEBHOOK != ''
+        run: |
+          curl -fsS -X POST "$KUBER_DEPLOY_WEBHOOK" \
+            -H "Content-Type: application/json" \
+            -d "{\"image\":\"${IMAGE_NAME}\",\"digest\":\"${{ needs.image.outputs.digest }}\",\"ref\":\"${GITHUB_REF_NAME}\"}"
+          echo "Redeploy requested."

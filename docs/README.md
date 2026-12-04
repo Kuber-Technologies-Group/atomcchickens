@@ -8,6 +8,7 @@ Live: https://www.atomcchickens.co.zw
 |---|---|
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | Container layout, Node API, data model, frontend routes, config |
 | [DEPLOY_KUBER.md](./DEPLOY_KUBER.md) | **Deploying on Kuber** (portal.kuber.co.zw): settings, questions for Kuber, checklist |
+| [CI_CD.md](./CI_CD.md) | GitHub Actions: tests, image build + smoke test, publishing to GHCR, releases |
 | [DEPLOYMENT.md](./DEPLOYMENT.md) | First deploy, HTTPS/hosting options, backups, updates |
 | [features/BLOG.md](./features/BLOG.md) | Blog features, files, remaining gaps |
 | [features/GALLERY.md](./features/GALLERY.md) | Gallery features, upload pipeline, remaining gaps |

@@ -31,6 +31,10 @@ npm run dev            # site on http://localhost:8080; /api and /uploads are pr
 
 Create a local admin with `npm --prefix server run create-admin -- you@example.com "Your Name"`.
 
+## CI/CD
+
+GitHub Actions tests every push, builds and smoke-tests the Docker image, and publishes it to `ghcr.io/kuber-technologies-group/atomcchickens` from `main` and `v*` tags. See [docs/CI_CD.md](docs/CI_CD.md).
+
 ## Checks
 
 ```sh

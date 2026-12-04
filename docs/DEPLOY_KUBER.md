@@ -40,7 +40,14 @@ No shell access is needed: the admin and the old posts are set up automatically 
 ## Option A: Kuber builds from the Git repository
 Point them at this repository and the `feature/node-server` branch (or `main` once merged). The `Dockerfile` is in the repo root and needs no build arguments.
 
-## Option B: push an image to a registry
+## Option B: pull the image from GHCR (recommended)
+CI publishes the image automatically (see [CI_CD.md](./CI_CD.md)). Give Kuber:
+- the image `ghcr.io/kuber-technologies-group/atomcchickens:latest` (or a release tag such as `1.0.0`), and
+- if the package is private, a GitHub token with only `read:packages` for `docker login ghcr.io`.
+
+If Kuber offers a redeploy webhook, save it as the `KUBER_DEPLOY_WEBHOOK` repository secret, and every push to `main` will redeploy.
+
+### Pushing an image by hand
 ```powershell
 docker build --platform linux/amd64 -t <registry>/atomcchickens:1.0.0 .
 docker push <registry>/atomcchickens:1.0.0

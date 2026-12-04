@@ -11,6 +11,8 @@ IDs refer to [REVIEW.md](./REVIEW.md).
 
 ## Next: go live (needs a decision)
 - [x] Host chosen: Kuber (portal.kuber.co.zw), see [DEPLOY_KUBER.md](./DEPLOY_KUBER.md)
+- [x] CI/CD builds, smoke-tests and publishes the image to GHCR ([CI_CD.md](./CI_CD.md))
+- [ ] One-time GHCR setup: package visibility or a pull token for Kuber
 - [ ] Confirm the open questions with Kuber (deploy method, `/data` volume, HTTPS, upload limit)
 - [ ] Deploy, log in, remove `ADMIN_PASSWORD`, upload the first photos
 - [ ] Point DNS at the new host; remove `vercel.json`; pause the Supabase project
