@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { buildApp } from "./app.ts";
+import { bootstrap } from "./bootstrap.ts";
 import { config } from "./config.ts";
 import { openDb } from "./db.ts";
 
@@ -17,10 +18,10 @@ const app = await buildApp({
   logger: true,
 });
 
-const { count } = db.prepare("SELECT COUNT(*) AS count FROM admins").get() as { count: number };
-if (count === 0) {
-  app.log.warn("No admin account exists yet. Create one with: npm run create-admin -- <email> \"<name>\"");
-}
+await bootstrap(db, config.dataDir, process.env, {
+  info: (m) => app.log.info(m),
+  warn: (m) => app.log.warn(m),
+});
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, async () => {

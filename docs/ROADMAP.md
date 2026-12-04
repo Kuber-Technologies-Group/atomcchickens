@@ -10,8 +10,9 @@ IDs refer to [REVIEW.md](./REVIEW.md).
 - `.env` untracked, `.env.example` added, README replaced (#13, #14)
 
 ## Next: go live (needs a decision)
-- [ ] Pick a host (VPS + Caddy, Fly.io, Railway or Render), see [DEPLOYMENT.md](./DEPLOYMENT.md)
-- [ ] Deploy, create the admin, run `import-legacy`, upload the first photos
+- [x] Host chosen: Kuber (portal.kuber.co.zw), see [DEPLOY_KUBER.md](./DEPLOY_KUBER.md)
+- [ ] Confirm the open questions with Kuber (deploy method, `/data` volume, HTTPS, upload limit)
+- [ ] Deploy, log in, remove `ADMIN_PASSWORD`, upload the first photos
 - [ ] Point DNS at the new host; remove `vercel.json`; pause the Supabase project
 - [ ] Set up nightly backups of the `/data` volume
 

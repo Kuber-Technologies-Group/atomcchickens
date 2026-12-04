@@ -11,10 +11,11 @@ Full documentation is in [docs/](docs/README.md).
 ## Run it with Docker
 
 ```sh
-docker compose up --build -d
-docker compose exec app npm run create-admin -- you@example.com "Your Name"   # prompts for a password
-docker compose exec app npm run import-legacy                                  # optional: import the old blog posts
+# First start creates the admin from these, and imports the old blog posts once.
+ADMIN_EMAIL=you@example.com ADMIN_NAME="Your Name" ADMIN_PASSWORD='a-long-password' docker compose up --build -d
 ```
+
+Deploying to Kuber: see [docs/DEPLOY_KUBER.md](docs/DEPLOY_KUBER.md).
 
 Open http://localhost:3000. Admins log in at `/admin/login`.
 

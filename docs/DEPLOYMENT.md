@@ -1,5 +1,7 @@
 # Deployment & Operations
 
+> **Hosting on Kuber?** Follow [DEPLOY_KUBER.md](./DEPLOY_KUBER.md).
+
 The site is one Docker image. Set `HOST_PORT` if port 3000 is taken on the host. It needs:
 - port 3000 exposed (put HTTPS in front of it), and
 - a persistent volume mounted at `/data`.
@@ -8,11 +10,19 @@ The site is one Docker image. Set `HOST_PORT` if port 3000 is taken on the host.
 
 ```sh
 docker compose up --build -d
-docker compose exec app npm run create-admin -- owner@example.com "Owner Name"
-docker compose exec app npm run import-legacy      # imports the 3 posts from the old site (safe to re-run)
 ```
 
+On first start the server:
+- creates the admin from `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME`, if they are set and no admin exists. Remove the password afterwards;
+- imports the 3 posts from the old site, once.
+
+If you have shell access, you can also manage admins directly:
+```sh
+docker compose exec app npm run create-admin -- owner@example.com "Owner Name"
+```
 `create-admin` prompts for a password (minimum 10 characters). Running it again for the same email resets that admin's password and signs them out everywhere.
+
+The container starts as root only to fix ownership of the `/data` volume, then runs the app as the unprivileged `node` user.
 
 ## HTTPS / reverse proxy
 

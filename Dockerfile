@@ -30,10 +30,15 @@ COPY server/src ./src
 COPY server/migrations ./migrations
 COPY server/seed ./seed
 COPY --from=web /app/dist /app/web
-RUN mkdir -p /data && chown node:node /data
-USER node
+COPY server/docker-entrypoint.sh /usr/local/bin/docker-entrypoint
+# Strip any Windows line endings so the script runs even from a CRLF checkout.
+RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint \
+ && chmod +x /usr/local/bin/docker-entrypoint \
+ && mkdir -p /data && chown node:node /data
+# Starts as root only to fix volume ownership, then drops to the "node" user (see the entrypoint).
 VOLUME /data
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+ENTRYPOINT ["docker-entrypoint"]
 CMD ["node", "--disable-warning=ExperimentalWarning", "src/index.ts"]
