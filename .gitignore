@@ -24,8 +24,8 @@ dist-ssr
 *.sw?
 
 # Local server data (SQLite + uploads)
-data
-server/data
+/data
+/server/data
 
 # Local environment
 .env
