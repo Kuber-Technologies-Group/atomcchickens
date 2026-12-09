@@ -43,8 +43,8 @@ const Navigation = () => {
             {/* Logo */}
             <div className="flex-shrink-0">
               <Link to="/" className="font-playfair text-2xl font-bold text-primary flex items-center gap-2">
-                Atomc Chickens
-                <img src="/img/Atomc Kenge.png" alt="Logo" className="w-auto h-9 inline-block" />
+                Atomc<img src="/img/Atomc Kenge.png" alt="Logo" className="w-auto h-9 inline-block" />Chickens
+                {/* <img src="/img/Atomc Kenge.png" alt="Logo" className="w-auto h-9 inline-block" /> */}
               </Link>
             </div>
 
