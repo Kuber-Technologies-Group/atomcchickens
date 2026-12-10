@@ -154,3 +154,10 @@ jobs:
             -H "Content-Type: application/json" \
             -d "{\"image\":\"${IMAGE_NAME}\",\"digest\":\"${{ needs.image.outputs.digest }}\",\"ref\":\"${GITHUB_REF_NAME}\"}"
           echo "Redeploy requested."
+
+      - name: Build and deploy on Kuber
+        run: |
+          curl -fsS -X POST "https://portal.kuber.co.zw/api/v1/hooks/apps/01a25fb1-a389-766a-9357-2ae0ef9bbd73/deploy" \
+            -H "Authorization: Bearer ${{ secrets.KUBER_DEPLOY_TOKEN }}" \
+            -H "Content-Type: application/json" \
+            -d '{"commit":"${{ github.sha }}"}'
