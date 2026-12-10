@@ -1,129 +1,128 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
+import { ImagePlus, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/components/ui/use-toast";
-import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
-import { createSlug } from "@/utils/blogUtils";
-import { getExcerpt } from "@/utils/blogUtils";
-import type { BlogPost } from "@/types/blog";
+import { uploadWithProgress } from "@/lib/api";
+import { useSaveBlogPost } from "@/hooks/useBlog";
+import type { BlogPost, BlogStatus } from "@/types/blog";
+import type { ImageUrls } from "@/types/gallery";
 
 interface BlogPostFormProps {
-  editMode?: boolean;
   post?: BlogPost;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (post: BlogPost) => void;
 }
 
-const BlogPostForm = ({ editMode = false, post, onClose, onSaved }: BlogPostFormProps) => {
+const BlogPostForm = ({ post, onClose, onSaved }: BlogPostFormProps) => {
+  const editMode = !!post;
   const [title, setTitle] = useState(post?.title || "");
   const [content, setContent] = useState(post?.content || "");
   const [imageUrl, setImageUrl] = useState(post?.image_url || "");
   const [isFeatured, setIsFeatured] = useState(post?.is_featured || false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const { currentUser } = useAuth();
+  const [uploadPct, setUploadPct] = useState<number | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const save = useSaveBlogPost();
   const { toast } = useToast();
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!currentUser) return;
-    setIsSubmitting(true);
-
+  const handleCoverUpload = async (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    setUploadPct(0);
     try {
-      const displayName =
-        currentUser.user_metadata?.display_name ||
-        currentUser.email?.split("@")[0] ||
-        "Admin";
-
-      const excerpt = getExcerpt(content, 200);
-
-      if (editMode && post) {
-        const { error } = await supabase
-          .from("blog_posts")
-          .update({
-            title,
-            content,
-            excerpt,
-            image_url: imageUrl || null,
-            is_featured: isFeatured,
-          })
-          .eq("id", post.id);
-
-        if (error) throw error;
-        toast({ title: "Post updated", description: "Your post has been updated." });
-      } else {
-        // Generate a temporary slug — we need the UUID first
-        const tempSlug = createSlug(title, crypto.randomUUID());
-        const { error } = await supabase
-          .from("blog_posts")
-          .insert({
-            title,
-            slug: tempSlug,
-            content,
-            excerpt,
-            image_url: imageUrl || null,
-            is_featured: isFeatured,
-            author_id: currentUser.id,
-            author_name: displayName,
-          });
-
-        if (error) throw error;
-        toast({ title: "Post published", description: "Your post is now live." });
-      }
-
-      onSaved();
-      onClose();
-    } catch (error: any) {
-      console.error(error);
-      toast({ title: "Error", description: error?.message || "Failed to save post.", variant: "destructive" });
+      const { urls } = await uploadWithProgress<{ urls: ImageUrls }>("/api/uploads/image", form, setUploadPct);
+      setImageUrl(urls.large);
+    } catch (error) {
+      toast({ title: "Upload failed", description: (error as Error).message, variant: "destructive" });
     } finally {
-      setIsSubmitting(false);
+      setUploadPct(null);
+      if (fileRef.current) fileRef.current.value = "";
     }
   };
+
+  const submit = async (status: BlogStatus) => {
+    try {
+      const { post: saved } = await save.mutateAsync({
+        id: post?.id,
+        input: { title, content, image_url: imageUrl.trim() || null, is_featured: isFeatured, status },
+      });
+      toast({
+        title: status === "draft" ? "Draft saved" : editMode ? "Post updated" : "Post published",
+        description: status === "draft" ? "Only admins can see it." : undefined,
+      });
+      onSaved(saved);
+      onClose();
+    } catch (error) {
+      toast({ title: "Couldn't save", description: (error as Error).message, variant: "destructive" });
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    submit("published");
+  };
+
+  const busy = save.isPending || uploadPct !== null;
 
   return (
     <Card className="w-full border-0 shadow-none">
       <CardHeader>
         <CardTitle className="text-2xl font-playfair">
           {editMode ? "Edit Post" : "New Post"}
+          {post?.status === "draft" && <span className="ml-3 align-middle text-sm font-inter text-warmBrown">(draft)</span>}
         </CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium mb-1">Title</label>
-            <Input value={title} onChange={e => setTitle(e.target.value)} placeholder="Post title" required />
+            <label htmlFor="post-title" className="block text-sm font-medium mb-1">Title</label>
+            <Input id="post-title" value={title} onChange={e => setTitle(e.target.value)} placeholder="Post title" minLength={3} required />
           </div>
+
           <div>
-            <label className="block text-sm font-medium mb-1">Cover image URL <span className="text-charcoal/50">(optional)</span></label>
-            <Input value={imageUrl} onChange={e => setImageUrl(e.target.value)} placeholder="https://..." />
+            <span className="block text-sm font-medium mb-1">Cover image <span className="text-charcoal/50">(optional)</span></span>
+            {imageUrl ? (
+              <div className="relative w-full h-40 rounded-lg overflow-hidden bg-cream">
+                <img src={imageUrl} alt="Cover preview" className="w-full h-full object-cover" />
+                <button type="button" onClick={() => setImageUrl("")} aria-label="Remove cover image"
+                  className="absolute top-2 right-2 rounded-full bg-black/60 p-1 text-white hover:bg-black/80">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-col sm:flex-row gap-2">
+                <Button type="button" variant="outline" onClick={() => fileRef.current?.click()} disabled={busy} className="gap-2">
+                  {uploadPct !== null ? <><Loader2 className="h-4 w-4 animate-spin" />Uploading {uploadPct}%</> : <><ImagePlus className="h-4 w-4" />Upload image</>}
+                </Button>
+                <Input value={imageUrl} onChange={e => setImageUrl(e.target.value)} placeholder="…or paste an image URL" />
+              </div>
+            )}
+            <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
+              onChange={e => { const f = e.target.files?.[0]; if (f) handleCoverUpload(f); }} />
           </div>
+
           <div className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              id="isFeatured"
-              checked={isFeatured}
-              onChange={e => setIsFeatured(e.target.checked)}
-              className="h-4 w-4 text-warmBrown border-gray-300 rounded"
-            />
+            <input type="checkbox" id="isFeatured" checked={isFeatured} onChange={e => setIsFeatured(e.target.checked)}
+              className="h-4 w-4 text-warmBrown border-gray-300 rounded" />
             <label htmlFor="isFeatured" className="text-sm font-medium">Feature this post at the top</label>
           </div>
+
           <div>
-            <label className="block text-sm font-medium mb-1">Content</label>
-            <Textarea
-              value={content}
-              onChange={e => setContent(e.target.value)}
-              placeholder="Write your post content here…"
-              className="min-h-[220px]"
-              required
-            />
+            <label htmlFor="post-content" className="block text-sm font-medium mb-1">Content</label>
+            <Textarea id="post-content" value={content} onChange={e => setContent(e.target.value)}
+              placeholder="Write your post content here…" className="min-h-[220px]" required />
           </div>
-          <div className="flex justify-end gap-3 pt-2">
+
+          <div className="flex flex-wrap justify-end gap-3 pt-2">
             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-            <Button type="submit" className="bg-warmBrown hover:bg-warmBrown/90 text-white" disabled={isSubmitting}>
-              {isSubmitting ? "Saving…" : editMode ? "Update Post" : "Publish Post"}
+            <Button type="button" variant="outline" disabled={busy || !title.trim() || !content.trim()}
+              onClick={() => submit("draft")}>
+              {editMode && post?.status === "published" ? "Unpublish (draft)" : "Save draft"}
+            </Button>
+            <Button type="submit" className="bg-warmBrown hover:bg-warmBrown/90 text-white" disabled={busy}>
+              {save.isPending ? "Saving…" : editMode && post?.status === "published" ? "Update Post" : "Publish"}
             </Button>
           </div>
         </form>

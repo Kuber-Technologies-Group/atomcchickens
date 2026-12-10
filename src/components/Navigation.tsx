@@ -1,9 +1,8 @@
 import { useState, useEffect } from 'react';
-import { Menu, X, LogIn, LogOut, User } from 'lucide-react';
+import { Menu, X, LogOut, ShieldCheck } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
-import { LoginForm, SignupForm } from "@/components/blog/AuthForms";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,9 +22,7 @@ const navLinks = [
 const Navigation = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [showAuthModal, setShowAuthModal] = useState(false);
-  const [isLoginView, setIsLoginView] = useState(true);
-  const { currentUser, logout } = useAuth();
+  const { admin, logout } = useAuth();
   const location = useLocation();
 
   useEffect(() => {
@@ -36,16 +33,7 @@ const Navigation = () => {
 
   useEffect(() => { setIsMenuOpen(false); }, [location.pathname]);
 
-  const handleLogout = async () => {
-    try { await logout(); } catch (e) { console.error(e); }
-  };
-
-  const openLogin = () => { setIsLoginView(true); setShowAuthModal(true); };
-
-  const displayName =
-    currentUser?.user_metadata?.display_name ||
-    currentUser?.email?.split("@")[0] ||
-    "User";
+  const handleLogout = () => { logout(); };
 
   return (
     <>
@@ -55,8 +43,8 @@ const Navigation = () => {
             {/* Logo */}
             <div className="flex-shrink-0">
               <Link to="/" className="font-playfair text-2xl font-bold text-primary flex items-center gap-2">
-                Atomc Chickens
-                <img src="/img/Atomc Kenge.png" alt="Logo" className="w-auto h-9 inline-block" />
+                Atomc<img src="/img/Atomc Kenge.png" alt="Logo" className="w-auto h-9 inline-block" />Chickens
+                {/* <img src="/img/Atomc Kenge.png" alt="Logo" className="w-auto h-9 inline-block" /> */}
               </Link>
             </div>
 
@@ -71,24 +59,20 @@ const Navigation = () => {
                   {link.name}
                 </Link>
               ))}
-              {currentUser ? (
+              {admin && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="outline" className="rounded-full w-10 h-10 p-0">
-                      <User className="h-5 w-5" />
+                    <Button variant="outline" className="rounded-full w-10 h-10 p-0" aria-label="Admin menu">
+                      <ShieldCheck className="h-5 w-5 text-warmBrown" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem className="text-sm text-charcoal/60">{displayName}</DropdownMenuItem>
+                    <DropdownMenuItem disabled className="text-sm">Signed in as {admin.name}</DropdownMenuItem>
                     <DropdownMenuItem onClick={handleLogout}>
                       <LogOut className="mr-2 h-4 w-4" />Logout
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-              ) : (
-                <Button onClick={openLogin} className="bg-warmBrown hover:bg-warmBrown/90 text-white" size="sm">
-                  <LogIn className="h-4 w-4 mr-2" />Login
-                </Button>
               )}
             </div>
 
@@ -116,50 +100,20 @@ const Navigation = () => {
                     {link.name}
                   </Link>
                 ))}
-                <div className="pt-2">
-                  {currentUser ? (
-                    <div className="flex items-center justify-between px-3 py-2">
-                      <span className="text-sm font-medium">{displayName}</span>
-                      <Button variant="ghost" size="sm" onClick={handleLogout} className="text-red-500 hover:text-red-700">
-                        <LogOut className="h-4 w-4 mr-1" />Logout
-                      </Button>
-                    </div>
-                  ) : (
-                    <Button onClick={openLogin} className="w-full bg-warmBrown hover:bg-warmBrown/90 text-white" size="sm">
-                      <LogIn className="h-4 w-4 mr-2" />Login
+                {admin && (
+                  <div className="pt-2 flex items-center justify-between px-3 py-2">
+                    <span className="text-sm font-medium">Admin: {admin.name}</span>
+                    <Button variant="ghost" size="sm" onClick={handleLogout} className="text-red-500 hover:text-red-700">
+                      <LogOut className="h-4 w-4 mr-1" />Logout
                     </Button>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
             </div>
           )}
         </div>
       </nav>
 
-      {/* Auth Modal */}
-      {showAuthModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] p-4">
-          <div className="bg-white rounded-lg max-w-md w-full p-6 relative">
-            <button
-              onClick={() => setShowAuthModal(false)}
-              className="absolute top-3 right-3 text-charcoal/50 hover:text-charcoal"
-            >
-              <X className="h-5 w-5" />
-            </button>
-            {isLoginView ? (
-              <LoginForm
-                onToggle={() => setIsLoginView(false)}
-                onSuccess={() => setShowAuthModal(false)}
-              />
-            ) : (
-              <SignupForm
-                onToggle={() => setIsLoginView(true)}
-                onSuccess={() => setShowAuthModal(false)}
-              />
-            )}
-          </div>
-        </div>
-      )}
     </>
   );
 };

@@ -1,15 +1,26 @@
+export interface ImageUrls {
+  /** 400 px wide WebP */
+  small: string;
+  /** 800 px wide WebP */
+  medium: string;
+  /** 1600 px wide WebP */
+  large: string;
+  /** Full-size JPEG (max 2560 px), for download */
+  full: string;
+}
+
 export interface GalleryPhoto {
   id: string;
   title: string | null;
   caption: string | null;
-  category: string;
-  storage_path: string;
-  public_url: string;
-  width: number | null;
-  height: number | null;
-  uploaded_by: string;
+  alt_text: string | null;
+  category: PhotoCategory;
+  width: number;
+  height: number;
   sort_order: number;
+  is_featured: boolean;
   created_at: string;
+  urls: ImageUrls;
 }
 
 export const GALLERY_CATEGORIES = [
@@ -23,3 +34,10 @@ export const GALLERY_CATEGORIES = [
 ] as const;
 
 export type GalleryCategory = (typeof GALLERY_CATEGORIES)[number];
+export type PhotoCategory = Exclude<GalleryCategory, "All">;
+
+export const PHOTO_CATEGORIES = GALLERY_CATEGORIES.filter((c): c is PhotoCategory => c !== "All");
+
+/** `srcset` for responsive gallery images. */
+export const photoSrcSet = (p: GalleryPhoto) =>
+  `${p.urls.small} 400w, ${p.urls.medium} 800w, ${p.urls.large} 1600w`;
