@@ -143,17 +143,17 @@ jobs:
     env:
       KUBER_DEPLOY_WEBHOOK: ${{ secrets.KUBER_DEPLOY_WEBHOOK }}
     steps:
-      - name: Skip (no webhook configured)
-        if: env.KUBER_DEPLOY_WEBHOOK == ''
-        run: echo "::notice::KUBER_DEPLOY_WEBHOOK is not set, so redeploy on Kuber manually. The image is published to GHCR."
+      # - name: Skip (no webhook configured)
+      #   if: env.KUBER_DEPLOY_WEBHOOK == ''
+      #   run: echo "::notice::KUBER_DEPLOY_WEBHOOK is not set, so redeploy on Kuber manually. The image is published to GHCR."
 
-      - name: Trigger redeploy
-        if: env.KUBER_DEPLOY_WEBHOOK != ''
-        run: |
-          curl -fsS -X POST "$KUBER_DEPLOY_WEBHOOK" \
-            -H "Content-Type: application/json" \
-            -d "{\"image\":\"${IMAGE_NAME}\",\"digest\":\"${{ needs.image.outputs.digest }}\",\"ref\":\"${GITHUB_REF_NAME}\"}"
-          echo "Redeploy requested."
+      # - name: Trigger redeploy
+      #   if: env.KUBER_DEPLOY_WEBHOOK != ''
+      #   run: |
+      #     curl -fsS -X POST "$KUBER_DEPLOY_WEBHOOK" \
+      #       -H "Content-Type: application/json" \
+      #       -d "{\"image\":\"${IMAGE_NAME}\",\"digest\":\"${{ needs.image.outputs.digest }}\",\"ref\":\"${GITHUB_REF_NAME}\"}"
+      #     echo "Redeploy requested."
 
       - name: Build and deploy on Kuber
         run: |
