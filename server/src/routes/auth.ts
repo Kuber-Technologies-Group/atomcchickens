@@ -17,7 +17,7 @@ const LoginBody = z.object({
 });
 
 export const authRoutes =
-  ({ db, secureCookies }: RouteContext): FastifyPluginAsync =>
+  ({ db, secureCookies, cookieSameSite }: RouteContext): FastifyPluginAsync =>
   async (app) => {
     app.post(
       "/login",
@@ -37,7 +37,7 @@ export const authRoutes =
         reply.setCookie(SESSION_COOKIE, token, {
           path: "/",
           httpOnly: true,
-          sameSite: "strict",
+          sameSite: cookieSameSite,
           secure: secureCookies,
           maxAge: Math.floor(SESSION_TTL_MS / 1000),
         });
@@ -48,7 +48,7 @@ export const authRoutes =
     app.post("/logout", { preHandler: requireAdmin }, async (request, reply) => {
       const token = request.cookies[SESSION_COOKIE];
       if (token) deleteSession(db, token);
-      reply.clearCookie(SESSION_COOKIE, { path: "/" });
+      reply.clearCookie(SESSION_COOKIE, { path: "/", sameSite: cookieSameSite, secure: secureCookies });
       return reply.code(204).send();
     });
 

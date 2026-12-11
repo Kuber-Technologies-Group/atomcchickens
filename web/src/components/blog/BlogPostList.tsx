@@ -4,6 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { BookOpen, CalendarDays } from "lucide-react";
 import { displayDate } from "@/utils/blogUtils";
 import type { BlogPost } from "@/types/blog";
+import { assetUrl } from "@/lib/api";
 
 const FALLBACK_IMAGE = "https://cdn.pixabay.com/photo/2022/04/03/19/22/bird-7109752_1280.jpg";
 
@@ -22,7 +23,7 @@ const BlogPostList = ({ posts, onReadMore }: BlogPostListProps) => {
           <Card key={post.id} className="overflow-hidden hover:shadow-lg transition-shadow duration-300 flex flex-col">
             <div className="h-48 flex-shrink-0">
               <img
-                src={post.image_url || FALLBACK_IMAGE}
+                src={assetUrl(post.image_url) || FALLBACK_IMAGE}
                 alt={post.title}
                 className="w-full h-full object-cover"
               />

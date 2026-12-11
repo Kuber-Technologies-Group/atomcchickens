@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/card";
 import { BookOpen, Clock } from "lucide-react";
 import { displayDate } from "@/utils/blogUtils";
 import type { BlogPost } from "@/types/blog";
+import { assetUrl } from "@/lib/api";
 
 const FALLBACK_IMAGE = "https://cdn.pixabay.com/photo/2022/04/03/19/22/bird-7109752_1280.jpg";
 
@@ -19,7 +20,7 @@ const BlogFeatured = ({ post, onReadMore }: BlogFeaturedProps) => (
       <div className="grid md:grid-cols-2 h-full">
         <div className="h-48 md:h-auto min-h-[240px]">
           <img
-            src={post.image_url || FALLBACK_IMAGE}
+            src={assetUrl(post.image_url) || FALLBACK_IMAGE}
             alt={post.title}
             className="w-full h-full object-cover"
           />

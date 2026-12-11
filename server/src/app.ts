@@ -8,6 +8,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { ZodError } from "zod";
 import { getAdminForToken, SESSION_COOKIE } from "./auth.ts";
+import type { SameSite } from "./config.ts";
 import type { DB } from "./db.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { blogRoutes } from "./routes/blog.ts";
@@ -21,6 +22,9 @@ export interface AppOptions {
   trustProxy?: boolean;
   secureCookies?: boolean;
   maxUploadBytes?: number;
+  /** Exact origins (scheme://host[:port]) allowed to call the API cross-origin with credentials. */
+  corsOrigins?: string[];
+  cookieSameSite?: SameSite;
   logger?: boolean;
 }
 
@@ -28,6 +32,7 @@ export interface RouteContext {
   db: DB;
   uploadsDir: string;
   secureCookies: boolean;
+  cookieSameSite: SameSite;
 }
 
 const safeHost = (url: string) => {
@@ -39,6 +44,12 @@ const safeHost = (url: string) => {
 };
 
 export async function buildApp(opts: AppOptions) {
+  const corsOrigins = new Set(opts.corsOrigins ?? []);
+  const cookieSameSite = opts.cookieSameSite ?? "strict";
+  if (cookieSameSite === "none" && !opts.secureCookies) {
+    throw new Error("COOKIE_SAMESITE=none needs secure cookies (HTTPS): browsers drop SameSite=None cookies without Secure.");
+  }
+
   const app = Fastify({
     logger: opts.logger ?? false,
     trustProxy: opts.trustProxy ?? false,
@@ -46,11 +57,32 @@ export async function buildApp(opts: AppOptions) {
   });
 
   // CSP is off for now: index.html loads Google Analytics and Lovable inline scripts.
-  await app.register(helmet, { contentSecurityPolicy: false, crossOriginEmbedderPolicy: false });
+  await app.register(helmet, {
+    contentSecurityPolicy: false,
+    crossOriginEmbedderPolicy: false,
+    // When the site lives on another domain it must be able to show /uploads images.
+    crossOriginResourcePolicy: { policy: corsOrigins.size ? "cross-origin" : "same-origin" },
+  });
   await app.register(cookie);
   await app.register(rateLimit, { global: false });
   await app.register(multipart, {
     limits: { fileSize: opts.maxUploadBytes ?? 15 * 1024 * 1024, files: 1, fields: 10 },
+  });
+
+  // CORS for the site's own domains (CORS_ORIGINS), with the login cookie. Other origins get no
+  // CORS headers, so browsers keep them from reading responses.
+  app.addHook("onRequest", async (request, reply) => {
+    const origin = request.headers.origin;
+    if (!origin || !corsOrigins.has(origin)) return;
+    reply.header("Access-Control-Allow-Origin", origin);
+    reply.header("Access-Control-Allow-Credentials", "true");
+    reply.header("Vary", "Origin");
+    if (request.method === "OPTIONS" && request.headers["access-control-request-method"]) {
+      reply.header("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE");
+      reply.header("Access-Control-Allow-Headers", "Content-Type");
+      reply.header("Access-Control-Max-Age", "600");
+      return reply.code(204).send();
+    }
   });
 
   // Resolve the admin (if any) once per request.
@@ -59,13 +91,14 @@ export async function buildApp(opts: AppOptions) {
     request.admin = getAdminForToken(opts.db, request.cookies[SESSION_COOKIE]);
   });
 
-  // Defence in depth against CSRF (cookies are already SameSite=Strict):
-  // writes must come from this site's own origin.
+  // Defence in depth against CSRF (on top of SameSite cookies):
+  // writes must come from the API's own origin or one listed in CORS_ORIGINS.
   app.addHook("onRequest", async (request, reply) => {
     if (["GET", "HEAD", "OPTIONS"].includes(request.method)) return;
     const origin = request.headers.origin;
+    if (!origin || corsOrigins.has(origin)) return;
     // request.host honours X-Forwarded-Host when trustProxy is on (reverse proxies that rewrite Host).
-    if (origin && safeHost(origin) !== request.host) {
+    if (safeHost(origin) !== request.host) {
       return reply.code(403).send({ error: "Cross-site request blocked." });
     }
   });
@@ -85,7 +118,12 @@ export async function buildApp(opts: AppOptions) {
     return reply.code(status).send({ error: status >= 500 ? "Something went wrong on the server." : err.message });
   });
 
-  const ctx: RouteContext = { db: opts.db, uploadsDir: opts.uploadsDir, secureCookies: opts.secureCookies ?? false };
+  const ctx: RouteContext = {
+    db: opts.db,
+    uploadsDir: opts.uploadsDir,
+    secureCookies: opts.secureCookies ?? false,
+    cookieSameSite,
+  };
 
   app.get("/api/health", async () => {
     opts.db.prepare("SELECT 1").get();

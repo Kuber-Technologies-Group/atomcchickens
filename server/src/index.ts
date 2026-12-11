@@ -15,6 +15,8 @@ const app = await buildApp({
   trustProxy: config.trustProxy,
   secureCookies: config.secureCookies,
   maxUploadBytes: config.maxUploadBytes,
+  corsOrigins: config.corsOrigins,
+  cookieSameSite: config.cookieSameSite,
   logger: true,
 });
 

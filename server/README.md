@@ -26,7 +26,18 @@ docker run -p 3000:3000 -v atomc-data:/data \
 - Set `TRUST_PROXY=true` behind a reverse proxy. Login cookies are Secure, so users must reach it over HTTPS (or set `COOKIE_SECURE=false` for local http testing).
 - The container starts as root only to fix `/data` ownership, then runs as `node`.
 
-Browsers must reach the API on the same origin as the site (cookies are `SameSite=Strict`, writes from other origins get 403). Put the web image, or any reverse proxy that serves the site and forwards `/api` and `/uploads`, in front of it.
+### Where the site is
+
+By default the API only accepts browser writes from its own domain, so put the web image (or any proxy that serves the site and forwards `/api` and `/uploads`) in front of it.
+
+When the site is on another domain and calls the API directly (the site's `VITE_API_URL`), list the site:
+
+| Variable | Example | Meaning |
+|---|---|---|
+| `CORS_ORIGINS` | `https://www.atomcchickens.co.zw,https://atomcchickens.co.zw` | Exact origins allowed to call the API with the login cookie. Writes from any other origin still get 403 |
+| `COOKIE_SAMESITE` | `strict` (default) | Keep `strict` when site and API share a domain (`www.atomcchickens.co.zw` and `api.atomcchickens.co.zw`). Use `none` only when they are on unrelated domains; it needs HTTPS, and browsers that block third-party cookies may still refuse it |
+
+With `CORS_ORIGINS` set, `/uploads` images are also allowed to show on those sites.
 
 Optionally the server can also serve a built site: set `STATIC_DIR` to a Vite `dist/` folder. The image doesn't use this.
 

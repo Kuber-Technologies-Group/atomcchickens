@@ -9,6 +9,7 @@ import { uploadWithProgress } from "@/lib/api";
 import { useSaveBlogPost } from "@/hooks/useBlog";
 import type { BlogPost, BlogStatus } from "@/types/blog";
 import type { ImageUrls } from "@/types/gallery";
+import { assetUrl } from "@/lib/api";
 
 interface BlogPostFormProps {
   post?: BlogPost;
@@ -85,7 +86,7 @@ const BlogPostForm = ({ post, onClose, onSaved }: BlogPostFormProps) => {
             <span className="block text-sm font-medium mb-1">Cover image <span className="text-charcoal/50">(optional)</span></span>
             {imageUrl ? (
               <div className="relative w-full h-40 rounded-lg overflow-hidden bg-cream">
-                <img src={imageUrl} alt="Cover preview" className="w-full h-full object-cover" />
+                <img src={assetUrl(imageUrl)} alt="Cover preview" className="w-full h-full object-cover" />
                 <button type="button" onClick={() => setImageUrl("")} aria-label="Remove cover image"
                   className="absolute top-2 right-2 rounded-full bg-black/60 p-1 text-white hover:bg-black/80">
                   <X className="h-4 w-4" />

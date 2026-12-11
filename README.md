@@ -9,7 +9,7 @@ One repository, two standalone pieces. Each has its own dependencies, lockfile, 
 | **Website** | [`web/`](web/README.md) | React + Vite + Tailwind + shadcn/ui, served by nginx | `npm --prefix web run build` | `docker build ./web` |
 | **API** | [`server/`](server/README.md) | Fastify + SQLite + sharp: blog, gallery, admin login | `npm --prefix server run build` (type-check) | `docker build ./server` |
 
-The website talks to the API at `/api` and `/uploads` on its own origin. In production the web container forwards those paths to the API (`API_UPSTREAM`); in development Vite does the same.
+The website finds the API through `VITE_API_URL` in `web/.env.production` (live site) or `web/.env` (development). Set it to the API's public address to call the API directly; the API then lists the site in `CORS_ORIGINS`. Leave it empty and the site calls `/api` and `/uploads` on its own domain, which the web container (`API_UPSTREAM`) or Vite forwards to the API.
 
 Full documentation is in [docs/](docs/README.md).
 

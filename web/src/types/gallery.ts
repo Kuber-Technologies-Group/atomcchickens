@@ -1,3 +1,5 @@
+import { assetUrl } from "@/lib/api";
+
 export interface ImageUrls {
   /** 400 px wide WebP */
   small: string;
@@ -40,4 +42,4 @@ export const PHOTO_CATEGORIES = GALLERY_CATEGORIES.filter((c): c is PhotoCategor
 
 /** `srcset` for responsive gallery images. */
 export const photoSrcSet = (p: GalleryPhoto) =>
-  `${p.urls.small} 400w, ${p.urls.medium} 800w, ${p.urls.large} 1600w`;
+  `${assetUrl(p.urls.small)} 400w, ${assetUrl(p.urls.medium)} 800w, ${assetUrl(p.urls.large)} 1600w`;

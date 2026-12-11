@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { X, ChevronLeft, ChevronRight, Download, Share2 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import type { GalleryPhoto } from "@/types/gallery";
+import { assetUrl } from "@/lib/api";
 
 interface GalleryLightboxProps {
   photo: GalleryPhoto;
@@ -38,7 +39,7 @@ const GalleryLightbox = ({ photo, photos, total, onClose, onNavigate, onNearEnd 
     if (!hasMany) return;
     [photos[(currentIndex + 1) % photos.length], photos[(currentIndex - 1 + photos.length) % photos.length]].forEach(p => {
       const img = new Image();
-      img.src = p.urls.large;
+      img.src = assetUrl(p.urls.large);
     });
   }, [currentIndex, photos, hasMany]);
 
@@ -113,7 +114,7 @@ const GalleryLightbox = ({ photo, photos, total, onClose, onNavigate, onNearEnd 
             className="p-2 rounded-full text-white/60 hover:text-white hover:bg-white/10 transition-colors">
             <Share2 className="w-5 h-5" />
           </button>
-          <a href={photo.urls.full} download aria-label="Download full-size photo" title="Download"
+          <a href={assetUrl(photo.urls.full)} download aria-label="Download full-size photo" title="Download"
             className="p-2 rounded-full text-white/60 hover:text-white hover:bg-white/10 transition-colors">
             <Download className="w-5 h-5" />
           </a>
@@ -134,7 +135,7 @@ const GalleryLightbox = ({ photo, photos, total, onClose, onNavigate, onNearEnd 
       <div className="lb-image relative max-w-[90vw] max-h-[85vh] flex items-center justify-center" onClick={e => e.stopPropagation()}>
         <img
           key={photo.id}
-          src={photo.urls.large}
+          src={assetUrl(photo.urls.large)}
           alt={photo.alt_text || label}
           className="lb-img-inner max-w-[90vw] max-h-[85vh] object-contain rounded-lg shadow-2xl"
         />

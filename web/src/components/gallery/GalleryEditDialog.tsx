@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { useToast } from "@/components/ui/use-toast";
 import { useGalleryAdmin } from "@/hooks/useGallery";
 import { type GalleryPhoto, PHOTO_CATEGORIES, type PhotoCategory } from "@/types/gallery";
+import { assetUrl } from "@/lib/api";
 
 interface GalleryEditDialogProps {
   photo: GalleryPhoto | null;
@@ -57,7 +58,7 @@ const GalleryEditDialog = ({ photo, onClose }: GalleryEditDialogProps) => {
         </DialogHeader>
         {photo && (
           <div className="space-y-3">
-            <img src={photo.urls.medium} alt="" className="w-full max-h-56 object-contain rounded-lg bg-cream" />
+            <img src={assetUrl(photo.urls.medium)} alt="" className="w-full max-h-56 object-contain rounded-lg bg-cream" />
             <div>
               <label htmlFor="edit-title" className="block text-sm font-medium mb-1">Title</label>
               <Input id="edit-title" value={title} onChange={e => setTitle(e.target.value)} maxLength={150} />

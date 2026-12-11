@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Loader2, Pencil, Star, Trash2 } from "lucide-react";
 import { type GalleryPhoto, photoSrcSet } from "@/types/gallery";
+import { assetUrl } from "@/lib/api";
 
 interface GalleryGridProps {
   photos: GalleryPhoto[];
@@ -92,7 +93,7 @@ const GalleryGrid = ({ photos, loading, onPhotoClick, admin }: GalleryGridProps)
               {!loadedIds.has(photo.id) && <div className="absolute inset-0 bg-cream animate-pulse" />}
 
               <img
-                src={photo.urls.small}
+                src={assetUrl(photo.urls.small)}
                 srcSet={photoSrcSet(photo)}
                 sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
                 width={photo.width}

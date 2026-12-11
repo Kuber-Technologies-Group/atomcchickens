@@ -19,7 +19,7 @@ browser ──▶ web  (nginx:alpine, port 80, built from web/)
                  └─ uploads/      gallery + blog images
 ```
 
-The browser only ever talks to `web`, so the API sees one origin (its `SameSite=Strict` cookie and cross-site write check depend on that). Either piece can be built, tested, run and deployed without the other.
+By default the browser only talks to `web`, so the API sees one origin. When `web/.env.production` sets `VITE_API_URL`, the browser calls the API on its own domain instead, and the API allows that site through `CORS_ORIGINS` (the cross-site write check still rejects every other origin). Either piece can be built, tested, run and deployed without the other.
 
 | Layer | Choice |
 |---|---|

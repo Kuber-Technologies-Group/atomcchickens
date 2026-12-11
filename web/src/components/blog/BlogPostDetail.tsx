@@ -17,6 +17,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { useDeleteBlogPost } from "@/hooks/useBlog";
 import { displayDate } from "@/utils/blogUtils";
 import type { BlogPost } from "@/types/blog";
+import { assetUrl } from "@/lib/api";
 
 interface BlogPostDetailProps {
   post: BlogPost;
@@ -60,7 +61,7 @@ const BlogPostDetail = ({ post, onEdit }: BlogPostDetailProps) => {
 
       {post.image_url && (
         <div className="w-full h-[360px] overflow-hidden rounded-lg mb-8">
-          <img src={post.image_url} alt={post.title} className="w-full h-full object-cover" />
+          <img src={assetUrl(post.image_url)} alt={post.title} className="w-full h-full object-cover" />
         </div>
       )}
 

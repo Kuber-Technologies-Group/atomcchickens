@@ -1,4 +1,5 @@
 import { Helmet } from "react-helmet-async";
+import { assetUrl } from "@/lib/api";
 
 const SITE_NAME = "Atomc Chickens";
 const SITE_URL = "https://www.atomcchickens.co.zw";
@@ -31,7 +32,8 @@ const SEO = ({
 }: SEOProps) => {
   const fullTitle = title ? `${title} | ${SITE_NAME}` : `${SITE_NAME} — Premier Exotic Poultry Breeders, Zimbabwe`;
   const canonicalUrl = url ? `${SITE_URL}${url}` : SITE_URL;
-  const ogImage = image.startsWith("http") ? image : `${SITE_URL}${image}`;
+  const resolved = assetUrl(image);
+  const ogImage = resolved.startsWith("http") ? resolved : `${SITE_URL}${resolved}`;
 
   return (
     <Helmet>

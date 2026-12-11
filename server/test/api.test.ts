@@ -304,3 +304,69 @@ describe("logout", () => {
     assert.equal(me.json().admin, null);
   });
 });
+
+describe("site on another domain (CORS_ORIGINS)", () => {
+  const SITE = "https://www.atomc.test";
+  let cross: Awaited<ReturnType<typeof buildApp>>;
+
+  before(async () => {
+    const db = openDb(":memory:");
+    await upsertAdmin(db, EMAIL, "Test Admin", PASSWORD);
+    cross = await buildApp({ db, uploadsDir, corsOrigins: [SITE], secureCookies: true, cookieSameSite: "none" });
+  });
+  after(() => cross.close());
+
+  test("answers the preflight for a listed site", async () => {
+    const res = await cross.inject({
+      method: "OPTIONS",
+      url: "/api/auth/login",
+      headers: { origin: SITE, host: "api.atomc.test", "access-control-request-method": "POST" },
+    });
+    assert.equal(res.statusCode, 204);
+    assert.equal(res.headers["access-control-allow-origin"], SITE);
+    assert.equal(res.headers["access-control-allow-credentials"], "true");
+    assert.match(String(res.headers["access-control-allow-headers"]), /Content-Type/);
+  });
+
+  test("lets a listed site log in and sets a cross-site cookie", async () => {
+    const res = await cross.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      headers: { origin: SITE, host: "api.atomc.test" },
+      payload: { email: EMAIL, password: PASSWORD },
+    });
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.headers["access-control-allow-origin"], SITE);
+    const setCookie = String(res.headers["set-cookie"]);
+    assert.match(setCookie, /SameSite=None/);
+    assert.match(setCookie, /Secure/);
+  });
+
+  test("still blocks writes from sites that are not listed", async () => {
+    const res = await cross.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      headers: { origin: "https://evil.test", host: "api.atomc.test" },
+      payload: { email: EMAIL, password: PASSWORD },
+    });
+    assert.equal(res.statusCode, 403);
+    assert.equal(res.headers["access-control-allow-origin"], undefined);
+  });
+
+  test("lets the listed site show uploaded images", async () => {
+    const res = await cross.inject({ method: "GET", url: "/api/health", headers: { origin: SITE } });
+    assert.equal(res.headers["cross-origin-resource-policy"], "cross-origin");
+  });
+
+  test("keeps images same-origin when no site is listed", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/health" });
+    assert.equal(res.headers["cross-origin-resource-policy"], "same-origin");
+  });
+
+  test("refuses SameSite=None without secure cookies", async () => {
+    await assert.rejects(
+      buildApp({ db: openDb(":memory:"), uploadsDir, cookieSameSite: "none", secureCookies: false }),
+      /COOKIE_SAMESITE=none/,
+    );
+  });
+});

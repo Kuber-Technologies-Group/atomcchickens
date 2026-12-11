@@ -11,7 +11,10 @@ The repo no longer has a root `Dockerfile`. Kuber needs **two apps**, one per pi
 | API | `server/Dockerfile`, context `server/` | `ghcr.io/kuber-technologies-group/atomcchickens-api` | 3000 | Everything below applies to this one: volume, env vars, single instance |
 | Website | `web/Dockerfile`, context `web/` | `ghcr.io/kuber-technologies-group/atomcchickens-web` | 80 | Public entry point for `www.atomcchickens.co.zw`. Set `API_UPSTREAM` to the API app's internal address, and keep its proxy upload limit ≥ 16 MB |
 
-The browser must reach both on one origin, so the **website app** is the one that gets the domain; it forwards `/api` and `/uploads` to the API. If Kuber can run a `docker-compose.yml`, use the one in the repo (Option D) and skip the two-app setup. Ask Kuber whether apps can reach each other by an internal hostname; if not, `API_UPSTREAM` must be the API's public URL, and then the API's own domain must not be what visitors use.
+There are two ways to connect them:
+
+- **API on its own domain** (e.g. `api.atomcchickens.co.zw`): set `VITE_API_URL=https://api.atomcchickens.co.zw` in `web/.env.production` and commit it, and give the API app `CORS_ORIGINS=https://www.atomcchickens.co.zw,https://atomcchickens.co.zw`. Keep `COOKIE_SAMESITE=strict`, since both are on `atomcchickens.co.zw`. `API_UPSTREAM` is then unused.
+- **One domain:** leave `VITE_API_URL` empty. The **website app** gets the domain and forwards `/api` and `/uploads` to the API (`API_UPSTREAM`). If Kuber can run a `docker-compose.yml`, use the one in the repo (Option D) and skip the two-app setup. Ask Kuber whether apps can reach each other by an internal hostname; if not, `API_UPSTREAM` must be the API's public URL, and then the API's own domain must not be what visitors use.
 
 ## What the API container needs
 

@@ -2,6 +2,8 @@ node_modules
 dist
 .env
 .env.*
+# Production build settings (public values) are part of the image build.
+!.env.production
 *.log
 scripts
 README.md
