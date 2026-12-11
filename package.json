@@ -1,20 +1,15 @@
 {
   "name": "atomcchickens",
   "private": true,
-  "description": "Atomc Chickens: a standalone website (web/) and a standalone API (server/). Each has its own dependencies, build and Docker image; these scripts only call into them.",
+  "description": "Atomc Chickens website (web/). The API is a separate project: ../api.atomcchickens. These scripts only call into web/ (and the API folder next to this repo for local dev).",
   "scripts": {
-    "install:all": "npm --prefix web ci && npm --prefix server ci",
+    "install:all": "npm --prefix web ci && npm --prefix ../api.atomcchickens ci",
     "dev:web": "npm --prefix web run dev",
-    "dev:server": "npm --prefix server run dev",
-    "build:web": "npm --prefix web run build",
-    "build:server": "npm --prefix server run build",
-    "build": "npm run build:server && npm run build:web",
-    "test": "npm --prefix server test",
-    "typecheck:web": "npm --prefix web run typecheck",
-    "lint:web": "npm --prefix web run lint",
-    "docker:build:web": "docker build -t atomcchickens-web ./web",
-    "docker:build:server": "docker build -t atomcchickens-api ./server",
-    "docker:build": "npm run docker:build:server && npm run docker:build:web",
+    "dev:api": "npm --prefix ../api.atomcchickens run dev",
+    "build": "npm --prefix web run build",
+    "typecheck": "npm --prefix web run typecheck",
+    "lint": "npm --prefix web run lint",
+    "docker:build": "docker build -t atomcchickens-web ./web",
     "docker:up": "docker compose up --build -d"
   }
 }

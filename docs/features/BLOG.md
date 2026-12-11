@@ -1,6 +1,6 @@
 # Blog — current state
 
-**Status:** Working, served by the Node API (`server/src/routes/blog.ts`).
+**Status:** Working, served by the Node API (`api.atomcchickens/src/routes/blog.ts`).
 
 ## Features
 - Public list at `/blog` (featured post first) and post pages at `/blog/:slug`.
@@ -17,7 +17,7 @@
 ## Files
 | Piece | File |
 |---|---|
-| API | `server/src/routes/blog.ts` |
+| API | `api.atomcchickens/src/routes/blog.ts` |
 | Hooks | `src/hooks/useBlog.ts` (`useBlogPosts`, `useBlogPost`, `useSaveBlogPost`, `useDeleteBlogPost`) |
 | Pages | `src/pages/Blog.tsx`, `src/pages/BlogPost.tsx` |
 | Components | `src/components/blog/*` |

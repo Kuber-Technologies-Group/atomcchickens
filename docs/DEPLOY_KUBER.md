@@ -8,21 +8,22 @@ The repo no longer has a root `Dockerfile`. Kuber needs **two apps**, one per pi
 
 | App | Build from | Image | Port | Notes |
 |---|---|---|---|---|
-| API | `server/Dockerfile`, context `server/` | `ghcr.io/kuber-technologies-group/atomcchickens-api` | 3000 | Everything below applies to this one: volume, env vars, single instance |
+| API | `Dockerfile` at the root of the `api.atomcchickens` repo | `ghcr.io/kuber-technologies-group/atomcchickens-api` | 3000 | Everything below applies to this one: volume, env vars, single instance |
 | Website | `web/Dockerfile`, context `web/` | `ghcr.io/kuber-technologies-group/atomcchickens-web` | 80 | Public entry point for `www.atomcchickens.co.zw`. Set `API_UPSTREAM` to the API app's internal address, and keep its proxy upload limit ≥ 16 MB |
 
 There are two ways to connect them:
 
 - **API on its own domain** (e.g. `api.atomcchickens.co.zw`): set `VITE_API_URL=https://api.atomcchickens.co.zw` in `web/.env.production` and commit it, and give the API app `CORS_ORIGINS=https://www.atomcchickens.co.zw,https://atomcchickens.co.zw`. Keep `COOKIE_SAMESITE=strict`, since both are on `atomcchickens.co.zw`. `API_UPSTREAM` is then unused.
-- **One domain:** leave `VITE_API_URL` empty. The **website app** gets the domain and forwards `/api` and `/uploads` to the API (`API_UPSTREAM`). If Kuber can run a `docker-compose.yml`, use the one in the repo (Option D) and skip the two-app setup. Ask Kuber whether apps can reach each other by an internal hostname; if not, `API_UPSTREAM` must be the API's public URL, and then the API's own domain must not be what visitors use.
+- **One domain:** leave `VITE_API_URL` empty. The **website app** gets the domain and forwards `/api` and `/uploads` to the API (`API_UPSTREAM`). If Kuber can run compose files, use each repo's `docker-compose.yml` (Option D). Ask Kuber whether apps can reach each other by an internal hostname; if not, `API_UPSTREAM` must be the API's public URL, and then the API's own domain must not be what visitors use.
 
 ## What the API container needs
 
 | Setting | Value |
 |---|---|
-| Image | Built from `server/Dockerfile` (`linux/amd64`) |
+| Image | Built from the `api.atomcchickens` repo's `Dockerfile` (`linux/amd64`) |
 | Container port | **3000** (HTTP) |
-| Persistent volume | Mounted at **`/data`**. Holds the database and every uploaded photo. **Without it, all posts and photos are lost on each redeploy.** |
+| Persistent volume | Mounted at **`/data`** (absolute path; leave `DATA_DIR` unset). `./data` also works, as `/app/data` with `DATA_DIR=./data`. Holds the database and every uploaded photo. **Without it, all posts and photos are lost on each redeploy.** |
+| User | Runs as `node` (uid 1000) and never chowns at start-up, so it works with Kuber's dropped capabilities. A new volume takes that owner automatically |
 | Instances | **Exactly 1** (SQLite can't be shared between copies) |
 | HTTPS | Required: admin login cookies only work over HTTPS |
 | Health check | `GET /api/health` returns `{"ok":true}` |
@@ -52,7 +53,7 @@ No shell access is needed: the admin and the old posts are set up automatically 
 7. **Logs:** where can we see the container's output?
 
 ## Option A: Kuber builds from the Git repository
-Point them at this repository and the `feature/node-server` branch (or `main` once merged), once per app: Dockerfile `server/Dockerfile` with context `server/` for the API, and `web/Dockerfile` with context `web/` for the website. Neither needs build arguments.
+Point them at `main`, once per app: the `api.atomcchickens` repository (root `Dockerfile`, root context) for the API, and this repository's `web/Dockerfile` with context `web/` for the website. Neither needs build arguments.
 
 ## Option B: pull the image from GHCR (recommended)
 CI publishes the image automatically (see [CI_CD.md](./CI_CD.md)). Give Kuber:
@@ -80,7 +81,7 @@ docker save -o atomcchickens-web-1.0.0.tar atomcchickens-web:1.0.0
 Upload both `.tar` files through the portal (the API image is the larger, roughly 400 MB; compress if the portal accepts `.tar.gz`).
 
 ## Option D: docker compose
-If Kuber runs compose files, use `docker-compose.yml` from the repo, with the variables above in a `.env` file next to it (see `.env.example`). Compose already sets `TRUST_PROXY=true` on the API and publishes only the web container.
+If Kuber runs compose files, deploy two compose apps: the `api.atomcchickens` repo's `docker-compose.yml` (API settings in its `.env`, see its `.env.example`; it sets `TRUST_PROXY=true`) and this repo's `docker-compose.yml` (website, see `.env.example`). Both must run on the same Docker host so they share the `atomc` network. The API's compose also publishes port 3001 (`API_PORT`); don't route visitors to it when the site proxies `/api`.
 
 ## After the first deploy
 1. Open `https://www.atomcchickens.co.zw/api/health` and check that it shows `{"ok":true}`.
@@ -97,7 +98,8 @@ Deploy new images the same way; each piece can be redeployed alone. Database cha
 ## If something goes wrong
 | Symptom | Likely cause |
 |---|---|
-| Container exits with "`/data` is not writable" | The volume is read-only or mounted with a fixed user; ask Kuber to make it writable |
+| Container exits with "the data folder … is not writable" | The volume was created by an earlier release that ran as root (or is read-only). Once, on the VPS: `chown -R 1000:1000` on the volume's folder, or delete the volume if it holds nothing yet |
+| `chown: changing ownership of './data': Operation not permitted` | An image from before the fix (it chowned at start-up, which Kuber's dropped capabilities forbid). Redeploy the current API image |
 | Login seems to work but you're immediately logged out | The site is served over plain HTTP. Enable HTTPS |
 | Every admin action fails with "Cross-site request blocked" | `TRUST_PROXY` isn't `true`, or Kuber's proxy doesn't forward the `Host` / `X-Forwarded-Host` header |
 | Photo uploads fail with 413 | The proxy upload limit is too low (question 4) |

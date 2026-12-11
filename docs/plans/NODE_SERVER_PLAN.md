@@ -60,7 +60,7 @@ gallery_photos (id TEXT PK, title TEXT, caption TEXT, alt_text TEXT,
              created_at TEXT)
 schema_version (version INT)
 ```
-Migrations are plain numbered SQL files in `server/migrations/`, applied at startup.
+Migrations are plain numbered SQL files in `api.atomcchickens/migrations/`, applied at startup.
 
 ## API
 

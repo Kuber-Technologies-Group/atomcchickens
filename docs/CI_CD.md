@@ -13,9 +13,11 @@ Workflow: [`.github/workflows/ci-cd.yml`](../.github/workflows/ci-cd.yml) (GitHu
 
 **Test & build:** two independent jobs. `server`: type-check, API tests and compile to `dist/`. `web`: type-check and production build. Web lint also runs, but doesn't block yet, because of pre-existing errors in `web/src/components/ui/*` and `web/tailwind.config.ts`.
 
-**Docker images:** a matrix builds `api` (context `server/`) and `web` (context `web/`) with layer caching, then runs each one's smoke test.
+**Docker image:** builds `web` (context `web/`) with layer caching, then runs its smoke test. The API image is built, smoke-tested and published by the separate `api.atomcchickens` repo's own workflow (same image name, `ghcr.io/kuber-technologies-group/atomcchickens-api`); the stack job here pulls its `latest` tag.
 
-`server/scripts/smoke-test.sh` starts the API image like a hosting portal would (volume owned by root, admin from env vars, HTTPS proxy headers) and checks:
+The API repo's `scripts/smoke-test.sh` starts the API image like Kuber does (all capabilities dropped, `no-new-privileges`; admin from env vars, HTTPS proxy headers) and checks:
+- a volume left owned by root fails with a clear message
+- `DATA_DIR=./data` with a volume at `/app/data` works
 - health
 - it serves no website (API only)
 - it runs as non-root
@@ -25,9 +27,9 @@ Workflow: [`.github/workflows/ci-cd.yml`](../.github/workflows/ci-cd.yml) (GitHu
 
 `web/scripts/smoke-test.sh` starts the web image with no API behind it and checks health, the SPA routes, immutable asset caching, and that `/api` is proxied (502 until an API exists).
 
-**Stack:** `scripts/smoke-stack.sh` runs docker compose and checks the two together through the web container: health, site, imported posts, admin login (same-origin check), photo upload, and the image served from `/uploads`.
+**Stack:** `scripts/smoke-stack.sh` starts the site with this repo's compose file and the published API image as its own container on the same network, then checks the two together through the web container: health, site, imported posts, admin login (same-origin check), photo upload, and the image served from `/uploads`.
 
-Run them locally with `bash server/scripts/smoke-test.sh <image>`, `bash web/scripts/smoke-test.sh <image>` and `bash scripts/smoke-stack.sh`.
+Run them locally with `bash scripts/smoke-test.sh <image>` (in the API repo), `bash web/scripts/smoke-test.sh <image>` and `bash scripts/smoke-stack.sh`.
 
 ## The images
 
@@ -64,4 +66,4 @@ The run publishes `…/atomcchickens-api:1.0.0` and `…/atomcchickens-web:1.0.0
 
 ## The Kuber deploy step
 
-The last job still posts the commit to the single Kuber app hook it used before the split. With two images, Kuber needs a hook (and app) for each, and the build settings in the portal must point at `server/Dockerfile` and `web/Dockerfile` (there is no root `Dockerfile` any more). Until that is set up, that job will fail or redeploy the wrong thing. Add one `curl` step per app, each with its own token secret.
+The last job still posts the commit to the single Kuber app hook it used before the split. With two images, Kuber needs a hook (and app) for each, and the build settings in the portal must point at the `Dockerfile` at the root of the `api.atomcchickens` repo and `web/Dockerfile` here (there is no root `Dockerfile` any more). Until that is set up, that job will fail or redeploy the wrong thing. Add one `curl` step per app, each with its own token secret.

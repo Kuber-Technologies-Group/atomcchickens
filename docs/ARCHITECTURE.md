@@ -11,7 +11,7 @@ browser ──▶ web  (nginx:alpine, port 80, built from web/)
              ├─ /*          built React site + SPA fallback
              └─ /api/*, /uploads/*  ──proxy──▶ api
                                                 │
-            api  (node:24-slim, port 3000, built from server/)
+            api  (node:24-slim, port 3000, built from the api.atomcchickens repo)
              ├─ /api/*        JSON API: auth, blog, gallery
              ├─ /uploads/*    processed images (cached 1 year)
              └─ /data  (Docker volume "atomc-data")
@@ -25,7 +25,7 @@ By default the browser only talks to `web`, so the API sees one origin. When `we
 |---|---|
 | Frontend | React 18, TypeScript, Vite, Tailwind, shadcn/ui, TanStack Query, react-router v6 |
 | Server | Node 24 running TypeScript directly (type stripping, no build step), Fastify 5 |
-| Database | SQLite through Node's built-in `node:sqlite`; migrations in `server/migrations/` run at startup |
+| Database | SQLite through Node's built-in `node:sqlite`; migrations in `api.atomcchickens/migrations/` run at startup |
 | Images | `sharp`: auto-rotate, strip EXIF/GPS, WebP at 400/800/1600 px + full-size JPEG (max 2560 px) |
 | Auth | Admin-only. Passwords hashed with scrypt. Random session token in an httpOnly, SameSite=Strict cookie; only its SHA-256 hash is stored |
 | SEO | `react-helmet-async` via `web/src/components/SEO.tsx`; Google Analytics in `index.html` |
@@ -62,7 +62,7 @@ By default the browser only talks to `web`, so the API sees one origin. When `we
 
 Writes from another origin are rejected (403). Errors are always `{ "error": "message" }`.
 
-## Data model (`server/migrations/001_init.sql`)
+## Data model (`api.atomcchickens/migrations/001_init.sql`)
 
 - `admins`: email (case-insensitive unique), name, password_hash
 - `sessions`: id_hash, admin_id, expires_at (14 days)
@@ -71,7 +71,7 @@ Writes from another origin are rejected (403). Errors are always `{ "error": "me
 
 ## Configuration
 
-See `server/.env.example` (API) and `web/.env.example` (`API_UPSTREAM`, `MAX_UPLOAD_MB`). All API settings are optional: `PORT`, `DATA_DIR`, `STATIC_DIR` (optional; unset in the images), `TRUST_PROXY`, `COOKIE_SECURE`, `MAX_UPLOAD_MB`. The server holds no secrets.
+See `api.atomcchickens/.env.example` (API) and `web/.env.example` (`API_UPSTREAM`, `MAX_UPLOAD_MB`). All API settings are optional: `PORT`, `DATA_DIR`, `STATIC_DIR` (optional; unset in the images), `TRUST_PROXY`, `COOKIE_SECURE`, `MAX_UPLOAD_MB`. The server holds no secrets.
 
 ## Repository layout
 
@@ -80,14 +80,14 @@ web/                 the site: own package.json, lockfile, Dockerfile, README
   src/               React app
   docker/            nginx config template + resolver script
   scripts/           smoke-test.sh for the web image
-server/              the API: own package.json, lockfile, Dockerfile, README
+(API)               separate repo api.atomcchickens: own package.json, lockfile, Dockerfile, README
   src/               app.ts (plugins + routes), auth.ts, images.ts, db.ts, routes/, scripts/
   migrations/        numbered SQL files
   seed/              legacy-blog-posts.json (export of the 3 posts from the old database)
   test/              API tests (node --test)
   scripts/           smoke-test.sh for the API image
-scripts/smoke-stack.sh   builds and checks both through docker compose
-docker-compose.yml       runs web + api together
+scripts/smoke-stack.sh   runs web (compose) + api (own container) on one network and checks them
+docker-compose.yml       runs the website only; joins the shared "atomc" network the API's compose also joins
 package.json             shortcuts only (npm run build / test / docker:build …)
 docs/
 ```

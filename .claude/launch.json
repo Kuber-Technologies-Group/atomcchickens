@@ -6,7 +6,7 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": [
         "--prefix",
-        "server",
+        "../api.atomcchickens",
         "run",
         "dev"
       ],
