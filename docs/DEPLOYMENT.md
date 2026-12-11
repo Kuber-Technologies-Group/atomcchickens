@@ -33,7 +33,7 @@ Cookies are `Secure` in production, so the site **must** be served over HTTPS. C
 | Host | Notes |
 |---|---|
 | VPS (Hetzner, DigitalOcean, Contabo…) | Run compose, and put Caddy in front: `caddy reverse-proxy --from www.atomcchickens.co.zw --to localhost:3000` (the web container's published port) gives automatic HTTPS |
-| Fly.io | Two apps, one per Dockerfile (`web/`, `server/`). Give the API a volume at `/data` and run 1 machine only (SQLite). Point the web app's `API_UPSTREAM` at the API's internal address |
+| Fly.io | Two apps, one per Dockerfile (`web/` here, and the root of the `api.atomcchickens` repo). Give the API a volume at `/data` and run 1 machine only (SQLite). Point the web app's `API_UPSTREAM` at the API's internal address |
 | Railway / Render | Two services, one per Dockerfile. Attach a persistent disk at `/data` to the API, single instance |
 
 SQLite means **one instance only**. Don't scale horizontally.

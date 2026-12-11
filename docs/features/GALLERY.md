@@ -1,6 +1,6 @@
 # Gallery — current state
 
-**Status:** Working, served by the Node API (`server/src/routes/gallery.ts`). Images are stored in the container's `/data/uploads` volume.
+**Status:** Working, served by the Node API (`api.atomcchickens/src/routes/gallery.ts`). Images are stored in the container's `/data/uploads` volume.
 
 ## Visitor features
 - Masonry grid, filled left to right so the admin's ordering reads naturally. 1/2/3 columns depending on screen width.
@@ -29,7 +29,7 @@
 ## Files
 | Piece | File |
 |---|---|
-| API | `server/src/routes/gallery.ts`, `server/src/images.ts` |
+| API | `api.atomcchickens/src/routes/gallery.ts`, `api.atomcchickens/src/images.ts` |
 | Hook | `src/hooks/useGallery.ts` (`useGallery`, `useGalleryAdmin`) |
 | Page | `src/pages/Gallery.tsx` |
 | Components | `src/components/gallery/*` (Grid, Lightbox, CategoryFilter, UploadPanel, EditDialog) |

@@ -1,6 +1,6 @@
 # Plan — Blog Upgrade
 
-> **Phase 1 is done** by the Node server (admin-only API, slugs with legacy redirect, drafts, delete dialog, TanStack Query). Phase 2 still applies, but implement its schema in `server/migrations/` (SQLite) rather than Supabase, and its SEO items in the Node server.
+> **Phase 1 is done** by the Node server (admin-only API, slugs with legacy redirect, drafts, delete dialog, TanStack Query). Phase 2 still applies, but implement its schema in `api.atomcchickens/migrations/` (SQLite) rather than Supabase, and its SEO items in the Node server.
 
 **Goal:** A blog the owners will actually write in (rich content, drafts, image upload) that ranks and shares well.
 **Phase:** 1 (fixes) → 2 (features). **Estimate:** ~1 day fixes, ~4–5 days features.

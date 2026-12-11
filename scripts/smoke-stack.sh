@@ -2,7 +2,9 @@
 # Builds and starts the whole stack (web + api) with docker compose, then checks it end to end
 # through the web container, the way a browser reaches it. Everything is removed on exit.
 #   scripts/smoke-stack.sh
-# Per-image checks live in server/scripts/smoke-test.sh and web/scripts/smoke-test.sh.
+# The API comes from ../api.atomcchickens (API_BUILD_CONTEXT) when that folder exists; otherwise
+# the published API image (API_IMAGE) is pulled. Per-image checks live in web/scripts/smoke-test.sh
+# and in the API project's scripts/smoke-test.sh.
 set -euo pipefail
 export MSYS_NO_PATHCONV=1 # Git Bash on Windows: don't rewrite paths
 
@@ -28,7 +30,15 @@ fail() {
   exit 1
 }
 
-docker compose up --build -d
+API_DIR="${API_BUILD_CONTEXT:-../api.atomcchickens}"
+if [ -d "$API_DIR" ]; then
+  docker compose build
+else
+  echo "No API folder at $API_DIR: pulling the published API image"
+  docker compose pull api
+  docker compose build web
+fi
+docker compose up -d --no-build
 
 echo "Waiting for the stack…"
 for _ in $(seq 1 40); do

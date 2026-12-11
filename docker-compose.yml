@@ -1,9 +1,11 @@
-# Runs the two standalone pieces together: web (nginx + built site) in front, api behind it.
-# Each service builds from its own folder and can be built, run and deployed on its own.
+# Runs the site together with the API: web (nginx + built site) in front, api behind it.
+# The API is its own project (api.atomcchickens). By default compose builds it from the folder
+# next to this repo; set API_BUILD_CONTEXT to build from elsewhere, or `docker compose pull api`
+# to use the published image instead.
 services:
   api:
-    build: ./server
-    image: atomcchickens-api:latest
+    build: ${API_BUILD_CONTEXT:-../api.atomcchickens}
+    image: ${API_IMAGE:-ghcr.io/kuber-technologies-group/atomcchickens-api:latest}
     environment:
       # The web container is a reverse proxy in front of the API.
       TRUST_PROXY: "true"

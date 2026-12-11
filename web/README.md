@@ -19,7 +19,7 @@ Where the site finds the API is set by **`VITE_API_URL`**, which is built into t
 | `.env.production` (committed) | `npm run build` and `docker build`: the live site |
 | `.env` (yours, not committed; see `.env.example`) | `npm run dev` |
 
-- **`VITE_API_URL` set**, e.g. `https://api.atomcchickens.co.zw`: the browser calls the API there directly. The API must list the site in `CORS_ORIGINS` (see `../server/README.md`). Changing it needs a rebuild.
+- **`VITE_API_URL` set**, e.g. `https://api.atomcchickens.co.zw`: the browser calls the API there directly. The API must list the site in `CORS_ORIGINS` (see the README of the separate `api.atomcchickens` project). Changing it needs a rebuild.
 - **`VITE_API_URL` empty:** the site calls `/api` and `/uploads` on its own domain. In development Vite forwards them to `API_URL` (default `http://localhost:3000`); in the Docker image nginx forwards them to `API_UPSTREAM`.
 
 `docker build --build-arg VITE_API_URL=https://… .` overrides `.env.production` for one build.

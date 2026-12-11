@@ -23,9 +23,8 @@ dist-ssr
 *.sln
 *.sw?
 
-# Local server data (SQLite + uploads)
+# Local data (SQLite + uploads)
 /data
-/server/data
 
 # Local environment
 .env

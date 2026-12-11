@@ -8,7 +8,7 @@ The repo no longer has a root `Dockerfile`. Kuber needs **two apps**, one per pi
 
 | App | Build from | Image | Port | Notes |
 |---|---|---|---|---|
-| API | `server/Dockerfile`, context `server/` | `ghcr.io/kuber-technologies-group/atomcchickens-api` | 3000 | Everything below applies to this one: volume, env vars, single instance |
+| API | `Dockerfile` at the root of the `api.atomcchickens` repo | `ghcr.io/kuber-technologies-group/atomcchickens-api` | 3000 | Everything below applies to this one: volume, env vars, single instance |
 | Website | `web/Dockerfile`, context `web/` | `ghcr.io/kuber-technologies-group/atomcchickens-web` | 80 | Public entry point for `www.atomcchickens.co.zw`. Set `API_UPSTREAM` to the API app's internal address, and keep its proxy upload limit ≥ 16 MB |
 
 There are two ways to connect them:
@@ -20,7 +20,7 @@ There are two ways to connect them:
 
 | Setting | Value |
 |---|---|
-| Image | Built from `server/Dockerfile` (`linux/amd64`) |
+| Image | Built from the `api.atomcchickens` repo's `Dockerfile` (`linux/amd64`) |
 | Container port | **3000** (HTTP) |
 | Persistent volume | Mounted at **`/data`**. Holds the database and every uploaded photo. **Without it, all posts and photos are lost on each redeploy.** |
 | Instances | **Exactly 1** (SQLite can't be shared between copies) |
@@ -52,7 +52,7 @@ No shell access is needed: the admin and the old posts are set up automatically 
 7. **Logs:** where can we see the container's output?
 
 ## Option A: Kuber builds from the Git repository
-Point them at this repository and the `feature/node-server` branch (or `main` once merged), once per app: Dockerfile `server/Dockerfile` with context `server/` for the API, and `web/Dockerfile` with context `web/` for the website. Neither needs build arguments.
+Point them at `main`, once per app: the `api.atomcchickens` repository (root `Dockerfile`, root context) for the API, and this repository's `web/Dockerfile` with context `web/` for the website. Neither needs build arguments.
 
 ## Option B: pull the image from GHCR (recommended)
 CI publishes the image automatically (see [CI_CD.md](./CI_CD.md)). Give Kuber:
