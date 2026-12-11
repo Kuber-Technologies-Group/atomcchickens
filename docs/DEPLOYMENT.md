@@ -25,7 +25,7 @@ cd ../api.atomcchickens && docker compose exec api npm run create-admin -- owner
 ```
 `create-admin` prompts for a password (minimum 10 characters). Running it again for the same email resets that admin's password and signs them out everywhere.
 
-The container starts as root only to fix ownership of the `/data` volume, then runs the app as the unprivileged `node` user.
+The container runs as the unprivileged `node` user (uid 1000) and never changes file owners at start-up, so it works on hosts that drop all capabilities. A new volume at `/data` takes that owner automatically; one created earlier as root needs `chown -R 1000:1000` on its folder once, on the host.
 
 ## HTTPS / reverse proxy
 

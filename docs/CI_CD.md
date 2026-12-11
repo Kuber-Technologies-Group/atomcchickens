@@ -15,7 +15,9 @@ Workflow: [`.github/workflows/ci-cd.yml`](../.github/workflows/ci-cd.yml) (GitHu
 
 **Docker image:** builds `web` (context `web/`) with layer caching, then runs its smoke test. The API image is built, smoke-tested and published by the separate `api.atomcchickens` repo's own workflow (same image name, `ghcr.io/kuber-technologies-group/atomcchickens-api`); the stack job here pulls its `latest` tag.
 
-The API repo's `scripts/smoke-test.sh` starts the API image like a hosting portal would (volume owned by root, admin from env vars, HTTPS proxy headers) and checks:
+The API repo's `scripts/smoke-test.sh` starts the API image like Kuber does (all capabilities dropped, `no-new-privileges`; admin from env vars, HTTPS proxy headers) and checks:
+- a volume left owned by root fails with a clear message
+- `DATA_DIR=./data` with a volume at `/app/data` works
 - health
 - it serves no website (API only)
 - it runs as non-root

@@ -22,7 +22,8 @@ There are two ways to connect them:
 |---|---|
 | Image | Built from the `api.atomcchickens` repo's `Dockerfile` (`linux/amd64`) |
 | Container port | **3000** (HTTP) |
-| Persistent volume | Mounted at **`/data`**. Holds the database and every uploaded photo. **Without it, all posts and photos are lost on each redeploy.** |
+| Persistent volume | Mounted at **`/data`** (absolute path; leave `DATA_DIR` unset). `./data` also works, as `/app/data` with `DATA_DIR=./data`. Holds the database and every uploaded photo. **Without it, all posts and photos are lost on each redeploy.** |
+| User | Runs as `node` (uid 1000) and never chowns at start-up, so it works with Kuber's dropped capabilities. A new volume takes that owner automatically |
 | Instances | **Exactly 1** (SQLite can't be shared between copies) |
 | HTTPS | Required: admin login cookies only work over HTTPS |
 | Health check | `GET /api/health` returns `{"ok":true}` |
@@ -97,7 +98,8 @@ Deploy new images the same way; each piece can be redeployed alone. Database cha
 ## If something goes wrong
 | Symptom | Likely cause |
 |---|---|
-| Container exits with "`/data` is not writable" | The volume is read-only or mounted with a fixed user; ask Kuber to make it writable |
+| Container exits with "the data folder … is not writable" | The volume was created by an earlier release that ran as root (or is read-only). Once, on the VPS: `chown -R 1000:1000` on the volume's folder, or delete the volume if it holds nothing yet |
+| `chown: changing ownership of './data': Operation not permitted` | An image from before the fix (it chowned at start-up, which Kuber's dropped capabilities forbid). Redeploy the current API image |
 | Login seems to work but you're immediately logged out | The site is served over plain HTTP. Enable HTTPS |
 | Every admin action fails with "Cross-site request blocked" | `TRUST_PROXY` isn't `true`, or Kuber's proxy doesn't forward the `Host` / `X-Forwarded-Host` header |
 | Photo uploads fail with 413 | The proxy upload limit is too low (question 4) |
