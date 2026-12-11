@@ -4,18 +4,22 @@
 
 ## Overview
 
+Two standalone containers, built from separate folders:
+
 ```
-┌──────────── Docker container (node:24-slim) ────────────┐
-│  Fastify server :3000  (server/src/index.ts)            │
-│   ├─ /api/*        JSON API: auth, blog, gallery        │
-│   ├─ /uploads/*    processed images (cached 1 year)     │
-│   └─ /*            built React site + SPA fallback      │
-│                                                         │
-│  /data  (Docker volume "atomc-data")                    │
-│   ├─ app.db        SQLite database                      │
-│   └─ uploads/      gallery + blog images                │
-└─────────────────────────────────────────────────────────┘
+browser ──▶ web  (nginx:alpine, port 80, built from web/)
+             ├─ /*          built React site + SPA fallback
+             └─ /api/*, /uploads/*  ──proxy──▶ api
+                                                │
+            api  (node:24-slim, port 3000, built from server/)
+             ├─ /api/*        JSON API: auth, blog, gallery
+             ├─ /uploads/*    processed images (cached 1 year)
+             └─ /data  (Docker volume "atomc-data")
+                 ├─ app.db        SQLite database
+                 └─ uploads/      gallery + blog images
 ```
+
+The browser only ever talks to `web`, so the API sees one origin (its `SameSite=Strict` cookie and cross-site write check depend on that). Either piece can be built, tested, run and deployed without the other.
 
 | Layer | Choice |
 |---|---|
@@ -24,9 +28,9 @@
 | Database | SQLite through Node's built-in `node:sqlite`; migrations in `server/migrations/` run at startup |
 | Images | `sharp`: auto-rotate, strip EXIF/GPS, WebP at 400/800/1600 px + full-size JPEG (max 2560 px) |
 | Auth | Admin-only. Passwords hashed with scrypt. Random session token in an httpOnly, SameSite=Strict cookie; only its SHA-256 hash is stored |
-| SEO | `react-helmet-async` via `src/components/SEO.tsx`; Google Analytics in `index.html` |
+| SEO | `react-helmet-async` via `web/src/components/SEO.tsx`; Google Analytics in `index.html` |
 
-## Routes (frontend, `src/App.tsx`)
+## Routes (frontend, `web/src/App.tsx`)
 
 | Path | Page | Data |
 |---|---|---|
@@ -67,18 +71,24 @@ Writes from another origin are rejected (403). Errors are always `{ "error": "me
 
 ## Configuration
 
-See `.env.example`. All settings are optional: `PORT`, `DATA_DIR`, `STATIC_DIR` (set in the image), `TRUST_PROXY`, `COOKIE_SECURE`, `MAX_UPLOAD_MB`. The server holds no secrets.
+See `server/.env.example` (API) and `web/.env.example` (`API_UPSTREAM`, `MAX_UPLOAD_MB`). All API settings are optional: `PORT`, `DATA_DIR`, `STATIC_DIR` (optional; unset in the images), `TRUST_PROXY`, `COOKIE_SECURE`, `MAX_UPLOAD_MB`. The server holds no secrets.
 
 ## Repository layout
 
 ```
-src/            React site
-server/
-  src/          app.ts (plugins + routes), auth.ts, images.ts, db.ts, routes/, scripts/
-  migrations/   numbered SQL files
-  seed/         legacy-blog-posts.json (export of the 3 posts from the old database)
-  test/         API tests (node --test)
-Dockerfile, docker-compose.yml
+web/                 the site: own package.json, lockfile, Dockerfile, README
+  src/               React app
+  docker/            nginx config template + resolver script
+  scripts/           smoke-test.sh for the web image
+server/              the API: own package.json, lockfile, Dockerfile, README
+  src/               app.ts (plugins + routes), auth.ts, images.ts, db.ts, routes/, scripts/
+  migrations/        numbered SQL files
+  seed/              legacy-blog-posts.json (export of the 3 posts from the old database)
+  test/              API tests (node --test)
+  scripts/           smoke-test.sh for the API image
+scripts/smoke-stack.sh   builds and checks both through docker compose
+docker-compose.yml       runs web + api together
+package.json             shortcuts only (npm run build / test / docker:build …)
 docs/
 ```
 

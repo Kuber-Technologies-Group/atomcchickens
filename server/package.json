@@ -12,6 +12,7 @@
     "create-admin": "node --disable-warning=ExperimentalWarning src/scripts/create-admin.ts",
     "import-legacy": "node --disable-warning=ExperimentalWarning src/scripts/import-legacy.ts",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.ts",
+    "build": "npm run typecheck",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

@@ -2,11 +2,22 @@
 
 Kuber hosts Docker containers. Their client portal is invitation-only and its options aren't public, so this guide covers what the container needs, the questions to confirm with Kuber, and each way they might take the app.
 
-## What the container needs
+## Two images now
+
+The repo no longer has a root `Dockerfile`. Kuber needs **two apps**, one per piece:
+
+| App | Build from | Image | Port | Notes |
+|---|---|---|---|---|
+| API | `server/Dockerfile`, context `server/` | `ghcr.io/kuber-technologies-group/atomcchickens-api` | 3000 | Everything below applies to this one: volume, env vars, single instance |
+| Website | `web/Dockerfile`, context `web/` | `ghcr.io/kuber-technologies-group/atomcchickens-web` | 80 | Public entry point for `www.atomcchickens.co.zw`. Set `API_UPSTREAM` to the API app's internal address, and keep its proxy upload limit ≥ 16 MB |
+
+The browser must reach both on one origin, so the **website app** is the one that gets the domain; it forwards `/api` and `/uploads` to the API. If Kuber can run a `docker-compose.yml`, use the one in the repo (Option D) and skip the two-app setup. Ask Kuber whether apps can reach each other by an internal hostname; if not, `API_UPSTREAM` must be the API's public URL, and then the API's own domain must not be what visitors use.
+
+## What the API container needs
 
 | Setting | Value |
 |---|---|
-| Image | Built from the `Dockerfile` in the repo root (`linux/amd64`) |
+| Image | Built from `server/Dockerfile` (`linux/amd64`) |
 | Container port | **3000** (HTTP) |
 | Persistent volume | Mounted at **`/data`**. Holds the database and every uploaded photo. **Without it, all posts and photos are lost on each redeploy.** |
 | Instances | **Exactly 1** (SQLite can't be shared between copies) |
@@ -38,31 +49,35 @@ No shell access is needed: the admin and the old posts are set up automatically 
 7. **Logs:** where can we see the container's output?
 
 ## Option A: Kuber builds from the Git repository
-Point them at this repository and the `feature/node-server` branch (or `main` once merged). The `Dockerfile` is in the repo root and needs no build arguments.
+Point them at this repository and the `feature/node-server` branch (or `main` once merged), once per app: Dockerfile `server/Dockerfile` with context `server/` for the API, and `web/Dockerfile` with context `web/` for the website. Neither needs build arguments.
 
 ## Option B: pull the image from GHCR (recommended)
 CI publishes the image automatically (see [CI_CD.md](./CI_CD.md)). Give Kuber:
-- the image `ghcr.io/kuber-technologies-group/atomcchickens:latest` (or a release tag such as `1.0.0`), and
+- the images `ghcr.io/kuber-technologies-group/atomcchickens-api:latest` and `…/atomcchickens-web:latest` (or a release tag such as `1.0.0`), and
 - if the package is private, a GitHub token with only `read:packages` for `docker login ghcr.io`.
 
 If Kuber offers a redeploy webhook, save it as the `KUBER_DEPLOY_WEBHOOK` repository secret, and every push to `main` will redeploy.
 
 ### Pushing an image by hand
 ```powershell
-docker build --platform linux/amd64 -t <registry>/atomcchickens:1.0.0 .
-docker push <registry>/atomcchickens:1.0.0
+docker build --platform linux/amd64 -t <registry>/atomcchickens-api:1.0.0 ./server
+docker build --platform linux/amd64 -t <registry>/atomcchickens-web:1.0.0 ./web
+docker push <registry>/atomcchickens-api:1.0.0
+docker push <registry>/atomcchickens-web:1.0.0
 ```
 Give Kuber the image name and any pull credentials. Use a new tag per release, so rolling back is a one-line change.
 
 ## Option C: upload an image file
 ```powershell
-docker build --platform linux/amd64 -t atomcchickens:1.0.0 .
-docker save -o atomcchickens-1.0.0.tar atomcchickens:1.0.0
+docker build --platform linux/amd64 -t atomcchickens-api:1.0.0 ./server
+docker build --platform linux/amd64 -t atomcchickens-web:1.0.0 ./web
+docker save -o atomcchickens-api-1.0.0.tar atomcchickens-api:1.0.0
+docker save -o atomcchickens-web-1.0.0.tar atomcchickens-web:1.0.0
 ```
-Upload `atomcchickens-1.0.0.tar` through the portal. The file is around 430 MB, so compress it if the portal accepts `.tar.gz`.
+Upload both `.tar` files through the portal (the API image is the larger, roughly 400 MB; compress if the portal accepts `.tar.gz`).
 
 ## Option D: docker compose
-If Kuber runs compose files, use `docker-compose.yml` from the repo, with the variables above in a `.env` file next to it (see `.env.example`). Set `TRUST_PROXY=true`.
+If Kuber runs compose files, use `docker-compose.yml` from the repo, with the variables above in a `.env` file next to it (see `.env.example`). Compose already sets `TRUST_PROXY=true` on the API and publishes only the web container.
 
 ## After the first deploy
 1. Open `https://www.atomcchickens.co.zw/api/health` and check that it shows `{"ok":true}`.
@@ -74,7 +89,7 @@ If Kuber runs compose files, use `docker-compose.yml` from the repo, with the va
 7. Once everything works, move DNS off Vercel and pause the Supabase project.
 
 ## Updating the site
-Deploy a new image the same way. Database changes are applied automatically on start, and data in `/data` is kept.
+Deploy new images the same way; each piece can be redeployed alone. Database changes are applied automatically on start, and data in `/data` is kept.
 
 ## If something goes wrong
 | Symptom | Likely cause |
