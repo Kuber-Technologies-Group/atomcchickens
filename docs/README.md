@@ -6,7 +6,7 @@ Live: https://www.atomcchickens.co.zw
 ## What exists today (branch `feature/node-server`)
 | Doc | What it covers |
 |---|---|
-| [ARCHITECTURE.md](./ARCHITECTURE.md) | Container layout, Node API, data model, frontend routes, config |
+| [ARCHITECTURE.md](./ARCHITECTURE.md) | The two standalone pieces (`web/`, `server/`), Node API, data model, frontend routes, config |
 | [DEPLOY_KUBER.md](./DEPLOY_KUBER.md) | **Deploying on Kuber** (portal.kuber.co.zw): settings, questions for Kuber, checklist |
 | [CI_CD.md](./CI_CD.md) | GitHub Actions: tests, image build + smoke test, publishing to GHCR, releases |
 | [DEPLOYMENT.md](./DEPLOYMENT.md) | First deploy, HTTPS/hosting options, backups, updates |
@@ -24,4 +24,4 @@ Live: https://www.atomcchickens.co.zw
 | [ROADMAP.md](./ROADMAP.md) | What's next |
 
 ## Quick start
-See the [root README](../README.md).
+See the [root README](../README.md); each piece also has its own: [web/](../web/README.md), [server/](../server/README.md).

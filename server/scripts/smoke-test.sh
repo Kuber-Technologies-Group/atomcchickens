@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Starts a built image the way a hosting portal would and checks the essentials.
-#   scripts/smoke-test.sh <image>        e.g. scripts/smoke-test.sh atomcchickens:ci
+#   server/scripts/smoke-test.sh <image>   e.g. server/scripts/smoke-test.sh atomcchickens-api:ci
 # Uses a throwaway container and volume, removed on exit.
 set -euo pipefail
 export MSYS_NO_PATHCONV=1 # Git Bash on Windows: don't rewrite /data
@@ -44,8 +44,9 @@ done
 curl -fsS "$BASE/api/health" | grep -q '"ok":true' || fail "health check"
 echo "ok  health"
 
-curl -fsS "$BASE/gallery" | grep -qi '<div id="root">' || fail "SPA route /gallery"
-echo "ok  site served"
+# The API image holds no website: anything that isn't /api or /uploads is a JSON 404.
+[ "$(curl -s -o "$TMPD/gallery.out" -w '%{http_code}' "$BASE/gallery")" = "404" ] || fail "API image should not serve the site"
+echo "ok  API only (no site bundled)"
 
 [ "$(docker exec "$NAME" sh -c 'stat -c %U /proc/1')" = "node" ] || fail "app should run as the node user"
 echo "ok  runs as non-root"
