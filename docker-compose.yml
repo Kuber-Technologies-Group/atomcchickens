@@ -1,40 +1,23 @@
-# Runs the site together with the API: web (nginx + built site) in front, api behind it.
-# The API is its own project (api.atomcchickens). By default compose builds it from the folder
-# next to this repo; set API_BUILD_CONTEXT to build from elsewhere, or `docker compose pull api`
-# to use the published image instead.
+# Runs the website on its own:  docker compose up --build -d   →  http://localhost:${HOST_PORT:-3000}
+#
+# The API is a separate project (api.atomcchickens) with its own docker-compose.yml. Both join the
+# shared "atomc" network, where nginx here forwards /api and /uploads to http://api:3000.
+# Start them in either order: the site starts without the API, and /api answers 502 until it is up.
+# To proxy to an API elsewhere, set API_UPSTREAM (e.g. https://api.atomcchickens.co.zw).
 services:
-  api:
-    build: ${API_BUILD_CONTEXT:-../api.atomcchickens}
-    image: ${API_IMAGE:-ghcr.io/kuber-technologies-group/atomcchickens-api:latest}
-    environment:
-      # The web container is a reverse proxy in front of the API.
-      TRUST_PROXY: "true"
-      MAX_UPLOAD_MB: "${MAX_UPLOAD_MB:-15}"
-      # First start only: creates the admin if none exists. Remove the password afterwards.
-      ADMIN_EMAIL: "${ADMIN_EMAIL:-}"
-      ADMIN_NAME: "${ADMIN_NAME:-}"
-      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
-      # Secure cookies need HTTPS. Set COOKIE_SECURE=false only to try it over plain http://localhost.
-      COOKIE_SECURE: "${COOKIE_SECURE:-true}"
-      # Only when the site is built with VITE_API_URL pointing at a public API address.
-      CORS_ORIGINS: "${CORS_ORIGINS:-}"
-      COOKIE_SAMESITE: "${COOKIE_SAMESITE:-strict}"
-    volumes:
-      - atomc-data:/data   # SQLite database + uploaded images — back this up!
-    restart: unless-stopped
-    # No published port: the API is reached through the web container.
-
   web:
     build: ./web
-    image: atomcchickens-web:latest
+    image: ${WEB_IMAGE:-atomcchickens-web:latest}
     ports:
       - "${HOST_PORT:-3000}:80"   # set HOST_PORT to publish on a different port
     environment:
-      API_UPSTREAM: http://api:3000
+      API_UPSTREAM: "${API_UPSTREAM:-http://api:3000}"
       MAX_UPLOAD_MB: "${WEB_MAX_UPLOAD_MB:-16}"
-    depends_on:
-      - api
+    networks:
+      - atomc
     restart: unless-stopped
 
-volumes:
-  atomc-data:
+networks:
+  atomc:
+    # Shared with the API's compose project. Whichever starts first creates it.
+    name: ${ATOMC_NETWORK:-atomc}

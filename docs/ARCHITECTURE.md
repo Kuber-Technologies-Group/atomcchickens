@@ -86,8 +86,8 @@ web/                 the site: own package.json, lockfile, Dockerfile, README
   seed/              legacy-blog-posts.json (export of the 3 posts from the old database)
   test/              API tests (node --test)
   scripts/           smoke-test.sh for the API image
-scripts/smoke-stack.sh   builds and checks both through docker compose
-docker-compose.yml       runs web + api together
+scripts/smoke-stack.sh   runs web (compose) + api (own container) on one network and checks them
+docker-compose.yml       runs the website only; joins the shared "atomc" network the API's compose also joins
 package.json             shortcuts only (npm run build / test / docker:build …)
 docs/
 ```

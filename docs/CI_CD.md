@@ -25,7 +25,7 @@ The API repo's `scripts/smoke-test.sh` starts the API image like a hosting porta
 
 `web/scripts/smoke-test.sh` starts the web image with no API behind it and checks health, the SPA routes, immutable asset caching, and that `/api` is proxied (502 until an API exists).
 
-**Stack:** `scripts/smoke-stack.sh` runs docker compose and checks the two together through the web container: health, site, imported posts, admin login (same-origin check), photo upload, and the image served from `/uploads`.
+**Stack:** `scripts/smoke-stack.sh` starts the site with this repo's compose file and the published API image as its own container on the same network, then checks the two together through the web container: health, site, imported posts, admin login (same-origin check), photo upload, and the image served from `/uploads`.
 
 Run them locally with `bash scripts/smoke-test.sh <image>` (in the API repo), `bash web/scripts/smoke-test.sh <image>` and `bash scripts/smoke-stack.sh`.
 

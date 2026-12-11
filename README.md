@@ -13,18 +13,25 @@ The website finds the API through `VITE_API_URL` in `web/.env.production` (live 
 
 Full documentation is in [docs/](docs/README.md).
 
-## Run both with Docker
+## Run with Docker
+
+The site and the API each have their own `docker-compose.yml` and run as separate compose projects. Both join a shared Docker network, `atomc`, where the web container's nginx forwards `/api` and `/uploads` to `http://api:3000`. Start them in either order.
 
 ```sh
-# First start creates the admin from these, and imports the old blog posts once.
+# The API, from its own repo. First start creates the admin and imports the old blog posts once.
+cd ../api.atomcchickens
 ADMIN_EMAIL=you@example.com ADMIN_NAME="Your Name" ADMIN_PASSWORD='a-long-password' docker compose up --build -d
+
+# The website, from this repo.
+cd ../atomcchickens
+docker compose up --build -d
 ```
 
-Compose builds the API from `../api.atomcchickens` (override with `API_BUILD_CONTEXT`), or run `docker compose pull api` first to use the published image.
+Open http://localhost:3000 (set `HOST_PORT` to change it). Admins log in at `/admin/login`. The API is also published on http://localhost:3001 (`API_PORT` in its repo) and keeps its database and photos in the `atomcchickens_atomc-data` volume.
 
-Open http://localhost:3000 (set `HOST_PORT` to change it). Admins log in at `/admin/login`. Compose starts `web` (port 80 in the container) in front of `api` (not published) with a persistent volume for the database and photos.
+Either one can run, restart or be redeployed without the other: the site starts without the API (its `/api` calls answer 502 until the API is up), and the API runs without the site. To proxy to an API somewhere else, set `API_UPSTREAM` here (see `.env.example`).
 
-Over plain `http://localhost` also set `COOKIE_SECURE=false`, since login cookies are Secure by default.
+Over plain `http://localhost` also set `COOKIE_SECURE=false` on the API, since login cookies are Secure by default.
 
 Deploying to Kuber: see [docs/DEPLOY_KUBER.md](docs/DEPLOY_KUBER.md).
 
@@ -52,7 +59,7 @@ Create a local admin with `npm --prefix ../api.atomcchickens run create-admin:de
 
 The API's equivalents are in its own README (`npm ci`, `npm test`, `npm run build`, `docker build -t atomcchickens-api .`).
 
-`scripts/smoke-stack.sh` checks the site and API together through docker compose. The root `package.json` only holds shortcuts that call into `web/` and `../api.atomcchickens` (`npm run build`, `npm run dev:api`, `npm run docker:build`, …).
+`scripts/smoke-stack.sh` runs the site (this compose file) and the API (its own container) side by side on a private network and checks them end to end. The root `package.json` only holds shortcuts that call into `web/` and `../api.atomcchickens` (`npm run build`, `npm run dev:api`, `npm run docker:build`, …).
 
 ## CI/CD
 

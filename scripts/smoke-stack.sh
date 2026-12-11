@@ -1,44 +1,64 @@
 #!/usr/bin/env bash
-# Builds and starts the whole stack (web + api) with docker compose, then checks it end to end
-# through the web container, the way a browser reaches it. Everything is removed on exit.
+# Starts the website (this repo's docker compose) and the API (a separate project) the way they run
+# in production: two separate containers on a shared Docker network, with nginx in the web container
+# forwarding /api and /uploads to the API. Then checks it end to end through the web container, the
+# way a browser reaches it. Everything is removed on exit.
 #   scripts/smoke-stack.sh
-# The API comes from ../api.atomcchickens (API_BUILD_CONTEXT) when that folder exists; otherwise
-# the published API image (API_IMAGE) is pulled. Per-image checks live in web/scripts/smoke-test.sh
-# and in the API project's scripts/smoke-test.sh.
+# The API image is built from ../api.atomcchickens (API_BUILD_CONTEXT) when that folder exists;
+# otherwise API_IMAGE is pulled. Per-image checks live in web/scripts/smoke-test.sh and in the API
+# project's scripts/smoke-test.sh.
 set -euo pipefail
 export MSYS_NO_PATHCONV=1 # Git Bash on Windows: don't rewrite paths
 
 cd "$(dirname "$0")/.."
 
 export COMPOSE_PROJECT_NAME="atomc-stack-$$"
+export ATOMC_NETWORK="atomc-stack-$$"
+export WEB_IMAGE="atomcchickens-web:stack"
 export HOST_PORT="${SMOKE_PORT:-3097}"
-export ADMIN_EMAIL="smoke@atomc.test" ADMIN_NAME="Smoke" ADMIN_PASSWORD="smoke-test-password-1"
+API_DIR="${API_BUILD_CONTEXT:-../api.atomcchickens}"
+API_IMAGE="${API_IMAGE:-ghcr.io/kuber-technologies-group/atomcchickens-api:latest}"
+API_NAME="atomc-stack-api-$$"
+ADMIN_EMAIL="smoke@atomc.test" ADMIN_PASSWORD="smoke-test-password-1"
 BASE="http://localhost:${HOST_PORT}"
 TMPD="$(mktemp -d ./.smoke-XXXXXX)"
 HEADERS="$TMPD/headers.txt"
 IMG="$TMPD/pixel.png"
 
 cleanup() {
-  docker compose down -v >/dev/null 2>&1 || true
+  docker rm -f "$API_NAME" >/dev/null 2>&1 || true
+  docker compose down >/dev/null 2>&1 || true
+  docker volume rm "$API_NAME-data" >/dev/null 2>&1 || true
+  docker network rm "$ATOMC_NETWORK" >/dev/null 2>&1 || true
   rm -rf "$TMPD"
 }
 trap cleanup EXIT
 
 fail() {
   echo "FAIL: $*" >&2
+  docker logs --tail 30 "$API_NAME" >&2 || true
   docker compose logs --tail 30 >&2 || true
   exit 1
 }
 
-API_DIR="${API_BUILD_CONTEXT:-../api.atomcchickens}"
 if [ -d "$API_DIR" ]; then
-  docker compose build
+  API_IMAGE="atomcchickens-api:stack"
+  docker build -t "$API_IMAGE" "$API_DIR"
 else
-  echo "No API folder at $API_DIR: pulling the published API image"
-  docker compose pull api
-  docker compose build web
+  echo "No API folder at $API_DIR: pulling $API_IMAGE"
+  docker pull "$API_IMAGE"
 fi
-docker compose up -d --no-build
+
+# The website, from this repo's own compose file. It creates the shared network and starts
+# without the API behind it.
+docker compose up --build -d
+
+# The API, started on its own, the way its own compose file does (same network alias and settings),
+# joining the network the web project created.
+docker run -d --name "$API_NAME" --network "$ATOMC_NETWORK" --network-alias api \
+  -v "$API_NAME-data:/data" -e TRUST_PROXY=true \
+  -e ADMIN_EMAIL="$ADMIN_EMAIL" -e ADMIN_NAME="Smoke" -e ADMIN_PASSWORD="$ADMIN_PASSWORD" \
+  "$API_IMAGE" >/dev/null
 
 echo "Waiting for the stack…"
 for _ in $(seq 1 40); do

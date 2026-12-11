@@ -14,7 +14,7 @@ The repo no longer has a root `Dockerfile`. Kuber needs **two apps**, one per pi
 There are two ways to connect them:
 
 - **API on its own domain** (e.g. `api.atomcchickens.co.zw`): set `VITE_API_URL=https://api.atomcchickens.co.zw` in `web/.env.production` and commit it, and give the API app `CORS_ORIGINS=https://www.atomcchickens.co.zw,https://atomcchickens.co.zw`. Keep `COOKIE_SAMESITE=strict`, since both are on `atomcchickens.co.zw`. `API_UPSTREAM` is then unused.
-- **One domain:** leave `VITE_API_URL` empty. The **website app** gets the domain and forwards `/api` and `/uploads` to the API (`API_UPSTREAM`). If Kuber can run a `docker-compose.yml`, use the one in the repo (Option D) and skip the two-app setup. Ask Kuber whether apps can reach each other by an internal hostname; if not, `API_UPSTREAM` must be the API's public URL, and then the API's own domain must not be what visitors use.
+- **One domain:** leave `VITE_API_URL` empty. The **website app** gets the domain and forwards `/api` and `/uploads` to the API (`API_UPSTREAM`). If Kuber can run compose files, use each repo's `docker-compose.yml` (Option D). Ask Kuber whether apps can reach each other by an internal hostname; if not, `API_UPSTREAM` must be the API's public URL, and then the API's own domain must not be what visitors use.
 
 ## What the API container needs
 
@@ -80,7 +80,7 @@ docker save -o atomcchickens-web-1.0.0.tar atomcchickens-web:1.0.0
 Upload both `.tar` files through the portal (the API image is the larger, roughly 400 MB; compress if the portal accepts `.tar.gz`).
 
 ## Option D: docker compose
-If Kuber runs compose files, use `docker-compose.yml` from the repo, with the variables above in a `.env` file next to it (see `.env.example`). Compose already sets `TRUST_PROXY=true` on the API and publishes only the web container.
+If Kuber runs compose files, deploy two compose apps: the `api.atomcchickens` repo's `docker-compose.yml` (API settings in its `.env`, see its `.env.example`; it sets `TRUST_PROXY=true`) and this repo's `docker-compose.yml` (website, see `.env.example`). Both must run on the same Docker host so they share the `atomc` network. The API's compose also publishes port 3001 (`API_PORT`); don't route visitors to it when the site proxies `/api`.
 
 ## After the first deploy
 1. Open `https://www.atomcchickens.co.zw/api/health` and check that it shows `{"ok":true}`.
