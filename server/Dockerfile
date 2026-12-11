@@ -2,16 +2,25 @@
 # Standalone image for the Atomc Chickens API (blog, gallery, admin login). Build context: server/
 #   docker build -t atomcchickens-api ./server
 #
-# Node 24 runs the TypeScript sources directly, so there is no compile step.
+# `npm run build` compiles src/ to dist/; the image runs dist/ with production dependencies only.
 # The image holds no website: pair it with the web image (or any reverse proxy) for that.
 
-# ── 1. Production dependencies ───────────────────────────────────────────────
+# ── 1. Compile ───────────────────────────────────────────────────────────────
+FROM node:24-slim AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY tsconfig.json tsconfig.build.json ./
+COPY src ./src
+RUN npm run build
+
+# ── 2. Production dependencies ───────────────────────────────────────────────
 FROM node:24-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 
-# ── 2. Runtime ───────────────────────────────────────────────────────────────
+# ── 3. Runtime ───────────────────────────────────────────────────────────────
 FROM node:24-slim
 ENV NODE_ENV=production \
     PORT=3000 \
@@ -19,7 +28,7 @@ ENV NODE_ENV=production \
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json ./
-COPY src ./src
+COPY --from=build /app/dist ./dist
 COPY migrations ./migrations
 COPY seed ./seed
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint
@@ -33,4 +42,4 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 ENTRYPOINT ["docker-entrypoint"]
-CMD ["node", "--disable-warning=ExperimentalWarning", "src/index.ts"]
+CMD ["node", "--disable-warning=ExperimentalWarning", "dist/index.js"]

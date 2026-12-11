@@ -4,11 +4,16 @@ Fastify 5 on Node 24, with SQLite (`node:sqlite`) and `sharp` for images. It pro
 
 ```sh
 npm ci
-npm run dev           # http://localhost:3000, data in ./data
+npm run dev           # http://localhost:3000 from src/, reloads on change; data in ./data
 npm test              # API tests (node --test)
-npm run build         # type-check: Node runs the TypeScript directly, so there is nothing to compile
-npm run create-admin -- you@example.com "Your Name"
+npm run typecheck     # src/ and test/
+npm run build         # compiles src/ to dist/
+npm start             # runs dist/ (build first)
+npm run create-admin -- you@example.com "Your Name"       # from dist/ (build first)
+npm run create-admin:dev -- you@example.com "Your Name"   # same, straight from src/
 ```
+
+To run it on a server without Docker: `npm ci`, `npm run build`, then `npm prune --omit=dev` and `npm start`. Keep `dist/`, `migrations/`, `seed/`, `node_modules/` and `package.json`; `src/` isn't needed at run time.
 
 Requires Node 24+. Settings are read from the environment only (no `.env` loading); see [`.env.example`](.env.example).
 

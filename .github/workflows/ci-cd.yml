@@ -21,7 +21,7 @@ env:
 
 jobs:
   server:
-    name: Server (test & type-check)
+    name: Server (type-check, test & build)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -35,8 +35,9 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - run: npm ci --no-audit --no-fund
-      - run: npm run build   # type-check: the server runs its TypeScript directly
+      - run: npm run typecheck   # src/ and test/
       - run: npm test
+      - run: npm run build       # compiles src/ to dist/
 
   web:
     name: Web (type-check & build)

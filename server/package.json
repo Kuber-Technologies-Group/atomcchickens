@@ -7,12 +7,15 @@
     "node": ">=24"
   },
   "scripts": {
-    "start": "node --disable-warning=ExperimentalWarning src/index.ts",
+    "build": "npm run clean && tsc -p tsconfig.build.json",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "start": "node --disable-warning=ExperimentalWarning dist/index.js",
     "dev": "node --disable-warning=ExperimentalWarning --watch src/index.ts",
-    "create-admin": "node --disable-warning=ExperimentalWarning src/scripts/create-admin.ts",
-    "import-legacy": "node --disable-warning=ExperimentalWarning src/scripts/import-legacy.ts",
+    "create-admin": "node --disable-warning=ExperimentalWarning dist/scripts/create-admin.js",
+    "import-legacy": "node --disable-warning=ExperimentalWarning dist/scripts/import-legacy.js",
+    "create-admin:dev": "node --disable-warning=ExperimentalWarning src/scripts/create-admin.ts",
+    "import-legacy:dev": "node --disable-warning=ExperimentalWarning src/scripts/import-legacy.ts",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.ts",
-    "build": "npm run typecheck",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

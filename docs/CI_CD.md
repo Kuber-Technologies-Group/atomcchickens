@@ -11,7 +11,7 @@ Workflow: [`.github/workflows/ci-cd.yml`](../.github/workflows/ci-cd.yml) (GitHu
 | Tag `v1.2.3` | ✅ | ✅ | ✅ `1.2.3`, `1.2`, `sha-…` | ✅ if webhook set |
 | Manual run (Actions → CI/CD → Run workflow) | ✅ | ✅ | ✅ `<branch>`, `sha-…` | — |
 
-**Test & build:** two independent jobs. `server`: type-check and API tests. `web`: type-check and production build. Web lint also runs, but doesn't block yet, because of pre-existing errors in `web/src/components/ui/*` and `web/tailwind.config.ts`.
+**Test & build:** two independent jobs. `server`: type-check, API tests and compile to `dist/`. `web`: type-check and production build. Web lint also runs, but doesn't block yet, because of pre-existing errors in `web/src/components/ui/*` and `web/tailwind.config.ts`.
 
 **Docker images:** a matrix builds `api` (context `server/`) and `web` (context `web/`) with layer caching, then runs each one's smoke test.
 
